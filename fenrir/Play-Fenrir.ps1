@@ -29,6 +29,25 @@ $prepare = Join-Path $root "horizon-prepare.exe"
 $game = Join-Path $root "horizon-client.exe"
 
 & $prepare --root $root --check --output $resources | Out-Null
+if ($LASTEXITCODE -ne 0 -and $Resources -eq "") {
+    # Reuse game files a Horizon install already prepared, if this preparer accepts them as complete
+    # and current (same layout and output version): no JDK and no new preparing needed.
+    $versions = Join-Path $env:APPDATA "horizon-launcher\versions"
+    if (Test-Path $versions) {
+        $candidates = Get-ChildItem $versions -Directory | Sort-Object LastWriteTime -Descending |
+            ForEach-Object { Join-Path $_.FullName ".local\horizon-client\26.3" } |
+            Where-Object { Test-Path (Join-Path $_ "horizon-resources.json") }
+        foreach ($candidate in $candidates) {
+            & $prepare --root $root --check --output $candidate | Out-Null
+            if ($LASTEXITCODE -eq 0) {
+                Write-Host "Using the game files Horizon prepared: $candidate"
+                $resources = $candidate
+                break
+            }
+        }
+    }
+    & $prepare --root $root --check --output $resources | Out-Null
+}
 if ($LASTEXITCODE -ne 0) {
     $serverJar = Join-Path $data "server-26.3.jar"
     if (-not (Test-Path $serverJar)) {

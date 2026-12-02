@@ -41,6 +41,10 @@ jobs:
           # horizon-prepare compiles its Java exporters from these sources with the player's JDK, and
           # checks them against research-lock.json; both must sit beside it (its --root).
           cp research-lock.json "$out/"
+          # Precompiled exporters (only Horizon's own classes), so players need a Java 25 runtime but
+          # no JDK. They match this research-lock.json and these exporter sources only: rebuild them with
+          # `horizon-prepare compile-exporters` after changing either.
+          cp -r fenrir/exporters "$out/exporters"
           cp crates/horizon-prepare/src/exporters.rs "$out/crates/horizon-prepare/src/"
           cp -r mods/horizon/src/test/java "$out/mods/horizon/src/test/"
           cp -r LICENSE LICENSES NOTICE.md PROVENANCE.md THIRD_PARTY_NOTICES.md "$out/"
