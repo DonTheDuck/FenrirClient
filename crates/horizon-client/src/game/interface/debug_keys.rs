@@ -1040,6 +1040,26 @@ impl Game<'_> {
         }
         let lerp = |a: f64, b: f64| a + f64::from(alpha) * (b - a);
         let lerpf = |a: f32, b: f32| a + alpha * (b - a);
+        // Fenrir's combat hitboxes (Combat Hitboxes+): only near ones, the target and a
+        // freshly hit player coloured, a raised shield marked; nothing without a combat item
+        // when the player asked for that.
+        let fenrir = self.settings.extras.pvp.fenrir;
+        let combat = fenrir.hitboxes;
+        if combat && fenrir.hitbox_weapons_only && !self.fenrir_holds_combat_item() {
+            return g;
+        }
+        let me = self.player.as_ref().map(|p| p.position);
+        let in_range = |x: f64, y: f64, z: f64| {
+            !combat
+                || me.is_none_or(|p| {
+                    let (dx, dy, dz) = (x - p.x, y - p.y, z - p.z);
+                    dx * dx + dy * dy + dz * dz
+                        <= f64::from(fenrir.hitbox_range) * f64::from(fenrir.hitbox_range)
+                })
+        };
+        let target = combat
+            .then(|| self.mob_hit().map(|(i, _, _)| self.mobs[i].id))
+            .flatten();
         for m in self.mobs.iter() {
             if m.removed || m.is_invisible() {
                 continue;
@@ -1049,16 +1069,29 @@ impl Game<'_> {
                 lerp(m.previous.y, m.position.y),
                 lerp(m.previous.z, m.position.z),
             ];
+            if !in_range(pos[0], pos[1], pos[2]) {
+                continue;
+            }
             let view = (
                 lerpf(m.previous_head_pitch, m.head_pitch),
                 lerpf(m.previous_head_yaw, m.head_yaw),
             );
-            g.hitbox(
+            let colour = if !combat {
+                horizon_client::gizmos::WHITE
+            } else if crate::game::fenrir::shield_raised(m) {
+                crate::game::fenrir::SHIELD_COLOUR
+            } else if target == Some(m.id) || m.hurt_time > 0 {
+                fenrir.hitbox_target.argb()
+            } else {
+                fenrir.hitbox_colour.argb()
+            };
+            g.hitbox_coloured(
                 pos,
                 (m.width(), m.height()),
                 m.eye_height() as f32,
                 true,
                 view,
+                colour,
             );
         }
         for item in &self.dropped {
@@ -1178,8 +1211,30 @@ impl Game<'_> {
             let p = c.position;
             g.hitbox([p.x, p.y, p.z], (2.0, 2.0), 1.7, false, (0.0, 0.0));
         }
+        let own_id = self.own_entity_id() as u32;
         for p in &self.creatures.projectiles {
             use horizon_client::projectiles::ProjectileKind as K;
+            if !in_range(p.position.x, p.position.y, p.position.z) {
+                continue;
+            }
+            // Combat Hitboxes+ marks pearls by who threw them.
+            if combat && matches!(p.kind, K::EnderPearl) {
+                let colour = match p.owner {
+                    Some(horizon_client::mobs::Who::Player) => 0xFF00_55FF,
+                    Some(horizon_client::mobs::Who::Mob(id)) if id == own_id => 0xFF00_55FF,
+                    Some(_) => 0xFFFF_3333,
+                    None => 0xFF33_55CC,
+                };
+                g.hitbox_coloured(
+                    at(p.previous, p.position),
+                    (0.25, 0.25),
+                    0.2125,
+                    false,
+                    (p.pitch, p.yaw),
+                    colour,
+                );
+                continue;
+            }
             let (size, eye) = match p.kind {
                 K::Arrow { .. } | K::Trident => (0.5, 0.13),
                 K::Snowball
@@ -1223,7 +1278,7 @@ impl Game<'_> {
                 (0.0, 0.0),
             );
         }
-        for r in &self.rockets {
+        for r in self.rockets.iter().filter(|_| !combat) {
             // Projectile.updateRotation: the look follows the motion.
             let v = r.velocity;
             let yaw = v.x.atan2(v.z).to_degrees() as f32;

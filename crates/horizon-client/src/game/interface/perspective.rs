@@ -1355,6 +1355,10 @@ impl Game<'_> {
         light: u32,
         out: &mut Vec<horizon_client_render::render_geometry::Vertex>,
     ) {
+        // Fenrir: Combat Hitboxes+' "hide stuck arrows".
+        if self.settings.extras.pvp.fenrir.hide_stuck_arrows {
+            return;
+        }
         let sprites = &self.gui.atlas.sprites;
         let layers = [
             (

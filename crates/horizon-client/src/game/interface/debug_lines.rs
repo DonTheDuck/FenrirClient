@@ -110,8 +110,14 @@ impl Game<'_> {
                 "particle_render_stats" => d.line(format!("P: {}", self.particles.len())),
                 "player_position" | "player_section_position" => {
                     if let Some(p) = self.player.as_ref() {
+                        // Fenrir's stream safe: the shown position moves by a hidden offset.
+                        let [dx, dz] = self.stream_offset();
                         let mut lines = overlay::position(
-                            [p.position.x, p.position.y, p.position.z],
+                            [
+                                p.position.x + f64::from(dx),
+                                p.position.y,
+                                p.position.z + f64::from(dz),
+                            ],
                             self.yaw,
                             self.pitch,
                             self.dim.id(),
@@ -431,9 +437,10 @@ impl Game<'_> {
             return Vec::new();
         };
         if state {
+            let [dx, dz] = self.stream_offset();
             overlay::state_lines(
                 "Targeted Block",
-                pos,
+                [pos[0] + dx, pos[1], pos[2] + dz],
                 &s.name,
                 s.properties.iter().map(|(k, v)| (k.as_str(), v.as_str())),
             )
@@ -506,9 +513,10 @@ impl Game<'_> {
         };
         let (name, properties) = self.fluid_state(pos);
         if state {
+            let [dx, dz] = self.stream_offset();
             overlay::state_lines(
                 "Targeted Fluid",
-                pos,
+                [pos[0] + dx, pos[1], pos[2] + dz],
                 &name,
                 properties.iter().map(|(k, v)| (*k, v.as_str())),
             )

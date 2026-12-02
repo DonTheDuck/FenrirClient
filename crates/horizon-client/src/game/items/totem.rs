@@ -151,12 +151,16 @@ impl Game<'_> {
     /// 30-tick emitter) and its sound, heard here only (`playLocalSound`),
     /// and the player's own rumble.
     pub(super) fn totem_event(&mut self, target: TrackingTarget, body: Body) {
-        self.particles.tracking_emitter_for(
-            ParticleOptions::simple(ParticleType::TotemOfUndying),
-            target,
-            body.bounds,
-            30,
-        );
+        // Fenrir's No Self Pop: no particles on yourself; others' pops still show.
+        let own = target == TrackingTarget::LocalPlayer;
+        if !(own && self.settings.extras.pvp.fenrir.no_self_pop) {
+            self.particles.tracking_emitter_for(
+                ParticleOptions::simple(ParticleType::TotemOfUndying),
+                target,
+                body.bounds,
+                30,
+            );
+        }
         self.audio
             .play_unshared("minecraft:item.totem.use", Some(body.bounds.feet), 1.0, 1.0);
         if target == TrackingTarget::LocalPlayer {

@@ -1686,7 +1686,11 @@ impl Game<'_> {
     /// `LocalPlayer.isShiftKeyDown` (and so `isSecondaryUseActive`): the input as of the player's
     /// last tick (`input.keyPresses`, what the last ServerboundPlayerInputPacket said), not the key
     /// now: a sneak pressed in the frame of a click acts from the next tick, as on the server.
-    fn remote_shift_down(&self) -> bool {
+    /// `BlockStatePredictionHandler.currentSequence`: the last block-change sequence sent.
+    pub(in crate::game) fn block_sequence(&self) -> i32 {
+        self.remote.as_ref().map_or(0, |r| r.sequence)
+    }
+    pub(in crate::game) fn remote_shift_down(&self) -> bool {
         self.remote
             .as_ref()
             .is_some_and(|r| r.last_input & SHIFT_INPUT != 0)
@@ -3245,6 +3249,9 @@ impl Game<'_> {
             // thread, after all preceding packets (especially teleports).
             C::Ping(p) => self.send(S::Pong(p)),
             // The server's next generation of mod registries: all of it or the connection.
+            C::CustomPayload(p) if p.channel.starts_with("marlowcrystal:") => {
+                self.fenrir_payload(&p.channel, &p.data);
+            }
             C::CustomPayload(p) if p.channel == horizon_client::datapack_net::CHANNEL => {
                 horizon_client::datapack_net::accept_chunk(&p.data)?;
             }
@@ -3323,6 +3330,7 @@ impl Game<'_> {
                 if let Some(player) = self.player.as_mut() {
                     player.entity_id = p.player_id;
                 }
+                self.fenrir_joined();
                 if let Some(r) = self.remote.as_mut() {
                     r.carried.set(Some(0));
                     // handleLogin makes a new ClientLevel: its predictions count from 0.
@@ -3491,7 +3499,10 @@ impl Game<'_> {
                     self.server_block(pos, state);
                 }
             }
-            C::BlockChangedAck(p) => self.end_predictions(p.sequence),
+            C::BlockChangedAck(p) => {
+                self.end_predictions(p.sequence);
+                self.fenrir_block_ack(p.sequence);
+            }
             // Level.blockEvent on the client level: the block's triggerEvent
             // runs on the client's copy of whatever is at pos (a piston's
             // moveBlocks builds the moving block entities it animates, a note
@@ -6153,6 +6164,7 @@ impl Game<'_> {
 
     /// One client tick while connected (Minecraft.tick with a ClientLevel).
     pub(super) fn tick_remote(&mut self) -> Result<()> {
+        self.fenrir_tick();
         self.tick_remote_level()?;
         // Its rockets tick after the player (even waiting for chunks), then ParticleEngine.tick.
         self.tick_own_rockets();

@@ -2513,9 +2513,8 @@ impl Game<'_> {
                             f64::from(-trig::cos(r)),
                         ));
                         let dot = dir.dot(aim) as f32;
-                        let angle = (f64::from(dot).acos() * f64::from(trig::RAD_TO_DEG))
-                            as f32
-                            + 0.5;
+                        let angle =
+                            (f64::from(dot).acos() * f64::from(trig::RAD_TO_DEG)) as f32 + 0.5;
                         if angle < 0.0 || angle > 10.0 {
                             let head = d.parts[0].0;
                             let (xd, zd) = (pp.x - head.x, pp.z - head.z);
@@ -4242,10 +4241,12 @@ impl Game<'_> {
             .any(|p| !p.spectator && touches(p.bounds.min_position(), p.bounds.max_position()));
         player
             || self.crystals.iter().any(|c| {
-                touches(
-                    Vec3::new(c.position.x - 1.0, c.position.y, c.position.z - 1.0),
-                    Vec3::new(c.position.x + 1.0, c.position.y + 2.0, c.position.z + 1.0),
-                )
+                // Fenrir's crystal optimizer: a hit crystal doesn't block the next one.
+                !self.fenrir_crystal_ghost(c.id)
+                    && touches(
+                        Vec3::new(c.position.x - 1.0, c.position.y, c.position.z - 1.0),
+                        Vec3::new(c.position.x + 1.0, c.position.y + 2.0, c.position.z + 1.0),
+                    )
             })
             || self.mobs.iter().any(|m| {
                 let w = f64::from(m.width()) / 2.0;

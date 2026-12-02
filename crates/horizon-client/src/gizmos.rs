@@ -295,6 +295,25 @@ impl Gizmos {
         ];
         self.entity_box(min, max, position, eye_height, living, view);
     }
+    /// `hitbox` in `colour` (Fenrir's combat hitboxes).
+    pub fn hitbox_coloured(
+        &mut self,
+        position: [f64; 3],
+        size: (f32, f32),
+        eye_height: f32,
+        living: bool,
+        view: (f32, f32),
+        colour: u32,
+    ) {
+        let half = f64::from(size.0) / 2.0;
+        let min = [position[0] - half, position[1], position[2] - half];
+        let max = [
+            position[0] + half,
+            position[1] + f64::from(size.1),
+            position[2] + half,
+        ];
+        self.entity_box_coloured(min, max, position, eye_height, living, view, colour);
+    }
     /// The same for an entity whose box is not centred on its position
     /// (a painting or an item frame): `min` and `max` are the box.
     pub fn entity_box(
@@ -306,7 +325,22 @@ impl Gizmos {
         living: bool,
         view: (f32, f32),
     ) {
-        self.cuboid(min, max, WHITE, STROKE_WIDTH);
+        self.entity_box_coloured(min, max, position, eye_height, living, view, WHITE);
+    }
+    /// `entity_box` in `colour` (Fenrir's combat hitboxes); the eye line and view arrow keep
+    /// vanilla's red and blue.
+    #[allow(clippy::too_many_arguments)]
+    pub fn entity_box_coloured(
+        &mut self,
+        min: [f64; 3],
+        max: [f64; 3],
+        position: [f64; 3],
+        eye_height: f32,
+        living: bool,
+        view: (f32, f32),
+        colour: u32,
+    ) {
+        self.cuboid(min, max, colour, STROKE_WIDTH);
         if living {
             let eye = min[1] + f64::from(eye_height);
             let d = 0.009999999776482582;

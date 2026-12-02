@@ -1687,6 +1687,8 @@ struct Game<'a> {
     extras: extras::ExtrasState,
     /// The PvP & HUD options' state (`game/entities/pvp.rs`).
     pvp: pvp::PvpState,
+    /// Fenrir's PvP features' state (`game/entities/fenrir.rs`).
+    fenrir: fenrir::FenrirState,
     /// Horizon mods (`game/modding/mods/mod.rs`), none running unless turned on.
     mods: mods::ModsState,
     /// The in-game browser's worker, separate from the cloneable reload inputs.
@@ -10861,6 +10863,7 @@ impl<'a> Game<'a> {
             frame_graph: Default::default(),
             extras: Default::default(),
             pvp: Default::default(),
+            fenrir: Default::default(),
             mods: mod_sources,
             mod_jobs: Default::default(),
             recipe_tables: Default::default(),

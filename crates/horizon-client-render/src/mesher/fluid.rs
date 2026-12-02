@@ -571,6 +571,7 @@ mod tests {
             tint_count: 0,
             colormap: None,
             offset: None,
+            keep_offset: false,
             legacy_solid: false,
             overlay: false,
             leaves: false,

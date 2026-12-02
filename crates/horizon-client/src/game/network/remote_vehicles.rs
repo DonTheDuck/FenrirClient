@@ -123,7 +123,12 @@ impl Game<'_> {
             // id, not special_targets' local projectile target id.
             // Entity.interact passes on a crystal, so right clicks use the item.
             let reach = self.entity_reach;
-            for c in self.crystals.iter().filter(|c| c.id != 0) {
+            // Fenrir's crystal optimizer: a crystal this player hit no longer blocks the aim.
+            for c in self
+                .crystals
+                .iter()
+                .filter(|c| c.id != 0 && !self.fenrir_crystal_ghost(c.id))
+            {
                 let p = c.position;
                 let bounds = Aabb::new(
                     Vec3::new(p.x - 1.0, p.y, p.z - 1.0),

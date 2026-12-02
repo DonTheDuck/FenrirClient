@@ -452,3 +452,38 @@ NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FO
 OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
 CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ```
+
+## Fenrir's PvP features: the mods they are rebuilt from
+
+Fenrir rebuilds, in Rust, what these Minecraft mods do (`crates/horizon-client/src/game/entities/fenrir.rs`,
+`docs/fenrir.md`). Copyrights are retained by their authors.
+
+- **Crystal Optimizer + Stay**, which combines Marlow's Crystal Optimizer (Copyright (c) 2026 Bram and
+  Marlow) and Crystal Stay: MIT.
+- **Shield Fixes** by Walksy (Copyright (c) 2026 Walksy, https://github.com/Walksy/ShieldFixes): MIT.
+- **No Self Pop**: MIT.
+- **StreamSafe Coords**: MIT.
+- **HerosAnchorOptimizer** by HerobaneNair: MIT.
+- **Combat Hitboxes+** by TrueWulf (https://github.com/TrueWulf/combat-hitboxes-plus): Apache-2.0
+  (https://www.apache.org/licenses/LICENSE-2.0). Changes: rebuilt in Rust as part of the F3+B hitbox
+  drawing, with a subset of its options.
+
+The MIT licence of the MIT-licensed mods above:
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and
+associated documentation files (the "Software"), to deal in the Software without restriction,
+including without limitation the rights to use, copy, modify, merge, publish, distribute,
+sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or
+substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT
+NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES
+OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
+CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+Fenrir's old damage tilt is written from what it visibly does (before 1.19.4 the camera tilted the
+same way on every hit); no code of any mod doing the same was read or used.

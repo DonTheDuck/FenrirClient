@@ -610,7 +610,7 @@ impl StateModels {
         position: BlockPos,
     ) -> Result<Vec<(&Variant, &BakedModel)>> {
         // Blocks use their position seed; contained/displayed blocks can supply one.
-        self.collect_seeded(state, position_seed(position))
+        self.collect_seeded(state, model_seed(position))
     }
     /// `BlockStateModel.particleMaterial`: the particle sprite layer of the
     /// state's first variant (see `CompiledChoices::particle_variant`).
@@ -674,7 +674,7 @@ impl StateModels {
             out.push(&self.baked[*model as usize].1);
             return Ok(());
         }
-        self.each_seeded(state, position_seed(position), |(_, model)| out.push(model))
+        self.each_seeded(state, model_seed(position), |(_, model)| out.push(model))
     }
     fn each_seeded<'a>(
         &'a self,
@@ -1002,3 +1002,13 @@ mod bounds_tests;
 #[cfg(test)]
 #[path = "catalog/standalone_tests.rs"]
 mod standalone_tests;
+
+/// `BlockStateBase.getSeed`: the position's seed, or 0 under Fenrir's stream safe so a block's
+/// random model (its texture's turn) gives no position away.
+fn model_seed(position: BlockPos) -> i64 {
+    if crate::pvp::stream_safe_meshes() {
+        0
+    } else {
+        position_seed(position)
+    }
+}

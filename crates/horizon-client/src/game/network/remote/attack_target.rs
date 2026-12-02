@@ -8,6 +8,7 @@ impl Game<'_> {
                 return false;
             }
             self.send(S::Attack(play::Attack { id }));
+            self.fenrir_shield_hit(index);
             let kind = format!(
                 "minecraft:{}",
                 self.mobs[index].kind.id.trim_start_matches("minecraft:")
@@ -17,6 +18,7 @@ impl Game<'_> {
             self.remote_player_attack(index);
         } else {
             self.send(S::Attack(play::Attack { id }));
+            self.fenrir_crystal_attacked(id);
             if let Some(projectile) = self
                 .creatures
                 .projectiles
