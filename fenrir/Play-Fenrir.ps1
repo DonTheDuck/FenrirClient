@@ -6,8 +6,8 @@
 # Needs: Minecraft: Java Edition 26.3 played once in the official launcher (its Java runtime prepares the
 # game files with the exporters shipped beside this script).
 #
-# Start Fenrir with this script (or Play-Fenrir.cmd), not horizon-client.exe: the game alone doesn't know
-# where the prepared game files are.
+# Run this script (or Play-Fenrir.cmd) the first time: it prepares the game files into
+# .local\horizon-client\26.3 beside the game, where horizon-client.exe also finds them when started directly.
 #
 #   .\Play-Fenrir.ps1                                  # title screen
 #   .\Play-Fenrir.ps1 -World TestWorld                 # straight into a single-player world
@@ -23,7 +23,7 @@ param(
 
 $ErrorActionPreference = "Stop"
 $root = $PSScriptRoot
-$resources = if ($Resources -ne "") { $Resources } else { Join-Path $root "resources\26.3" }
+$resources = if ($Resources -ne "") { $Resources } else { Join-Path $root ".local\horizon-client\26.3" }
 $data = Join-Path $env:LOCALAPPDATA "FenrirClient"
 $gameDir = Join-Path $data "game"
 New-Item -ItemType Directory -Force -Path $gameDir, (Join-Path $data "home") | Out-Null
@@ -73,6 +73,7 @@ if ($LASTEXITCODE -ne 0) {
 
 $env:HORIZON_HOME = Join-Path $data "home"
 
+Set-Location $root
 $gameArgs = @("--resources", $resources, "--game-dir", $gameDir, "--name", $Name)
 if ($World -ne "") { $gameArgs += @("--world", $World) }
 elseif ($Server -ne "") { $gameArgs += @("--server", $Server) }
