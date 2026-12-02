@@ -3,8 +3,11 @@
 # No Microsoft sign-in yet: single player works, and offline-mode servers (online-mode=false) let you
 # join under the name you pick. Online-mode servers will refuse you until Fenrir's sign-in is approved.
 #
-# Needs: JDK 25 (for preparing the game files), and Minecraft: Java Edition 26.3 played once in the
-# official launcher.
+# Needs: Minecraft: Java Edition 26.3 played once in the official launcher (its Java runtime prepares the
+# game files with the exporters shipped beside this script).
+#
+# Start Fenrir with this script (or Play-Fenrir.cmd), not horizon-client.exe: the game alone doesn't know
+# where the prepared game files are.
 #
 #   .\Play-Fenrir.ps1                                  # title screen
 #   .\Play-Fenrir.ps1 -World TestWorld                 # straight into a single-player world
@@ -62,7 +65,7 @@ if ($LASTEXITCODE -ne 0) {
     if ($LASTEXITCODE -ne 0) {
         Write-Host ""
         Write-Host "Preparing failed. Check that Minecraft 26.3 has been played once in the official launcher,"
-        Write-Host "and that JDK 25 is installed (https://adoptium.net, Temurin 25)."
+        Write-Host "then send the text above to whoever gave you this build."
         Read-Host "Press Enter to close"
         exit 1
     }
