@@ -1301,7 +1301,14 @@ impl Game<'_> {
         };
         let uv = [r.u0, r.v0, r.u1, r.v1];
         let partial = self.clock.fraction() as f32;
-        for crystal in &self.crystals {
+        // Fenrir's crystal optimizer: a hit crystal shows for its linger, also after the
+        // server removed it.
+        let drawn = self
+            .crystals
+            .iter()
+            .filter(|c| !self.fenrir_crystal_hidden(c.id))
+            .chain(self.fenrir_held_crystals());
+        for crystal in drawn {
             let feet = glam::DVec3::new(crystal.position.x, crystal.position.y, crystal.position.z);
             let rel = feet - camera;
             if rel.length_squared() > 256.0 * 256.0 {

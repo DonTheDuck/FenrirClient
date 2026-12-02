@@ -222,7 +222,13 @@ impl Game<'_> {
             living: Some(HurtBob {
                 hurt_time: p.health.hurt_animation_time as f32 - partial,
                 hurt_duration: hurt.hurt_duration,
-                hurt_dir: p.health.hurt_dir,
+                // Fenrir's old damage tilt: before 1.19.4 the camera always tilted around
+                // yaw 0, whichever way the hit came from.
+                hurt_dir: if self.settings.extras.pvp.fenrir.legacy_tilt {
+                    0.0
+                } else {
+                    p.health.hurt_dir
+                },
                 death_time: self.death_time().map(|t| t as f32 + partial),
             }),
             player: Some((

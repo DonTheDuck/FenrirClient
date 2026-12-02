@@ -804,6 +804,9 @@ struct Info {
     colormap: Option<u16>,
     /// `OffsetType` as (max horizontal, max vertical): vertical 0 for XZ.
     offset: Option<(f32, f32)>,
+    /// Keeps its offset under stream safe: bamboo and pointed dripstone, whose collision
+    /// follows it.
+    keep_offset: bool,
     /// `isSolid()` (legacy), for fluid corner heights.
     legacy_solid: bool,
     /// `HalfTransparentBlock`/`LeavesBlock`: water sides show the overlay sprite.
@@ -1129,6 +1132,7 @@ impl MeshTables {
                 tint_count,
                 colormap: None,
                 offset,
+                keep_offset: matches!(name, "bamboo" | "pointed_dripstone"),
                 legacy_solid: s.legacy_solid,
                 overlay: s.has_class("HalfTransparentBlock") || s.has_class("LeavesBlock"),
                 leaves: s.has_class("LeavesBlock"),
@@ -1473,6 +1477,10 @@ impl MeshTables {
 }
 /// `OffsetType.XZ`/`XYZ`: a per-column jitter from `Mth.getSeed(x, 0, z)`.
 fn offset(info: &Info, x: i32, z: i32) -> Option<[f64; 3]> {
+    // Fenrir's stream safe: plants don't shift by position.
+    if !info.keep_offset && crate::pvp::stream_safe_meshes() {
+        return None;
+    }
     Some(horizon_items::blocks::column_offset(info.offset?, x, z))
 }
 /// Border width: smooth lighting samples up to two blocks out along a face normal.

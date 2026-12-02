@@ -422,6 +422,8 @@ impl Settings {
         crate::social::set_share_presence(crate::social::SharePresence::of(
             settings.file.int("sharePresence").clamp(0, 2) as u8,
         ));
+        // Fenrir: FPS-first settings, once.
+        crate::pvp::apply_fps_defaults(&mut settings);
         settings.describe_for_crashes();
         // Options.load: the backend asked for at startup, what a restart is measured from.
         Self {

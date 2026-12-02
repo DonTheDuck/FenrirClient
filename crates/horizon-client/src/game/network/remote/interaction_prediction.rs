@@ -339,6 +339,9 @@ impl Game<'_> {
                 world_border: false,
                 sequence: seq,
             }));
+            if !spectator && canceled.is_none() && block_used {
+                self.fenrir_anchor_used(hit.pos, seq);
+            }
             // MultiPlayerGameMode.performUseItemOn: a spectator's use predicts
             // nothing and ends the click (CONSUME, no swing); the server opens
             // the block's menu. A cancelled RightClickBlock answers instead,

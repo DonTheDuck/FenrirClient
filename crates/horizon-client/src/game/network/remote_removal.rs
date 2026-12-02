@@ -62,6 +62,7 @@ impl Game<'_> {
             }
             // Before the crystals go: the dragon's beam index follows them.
             self.remove_remote_dragon(id);
+            self.fenrir_hold_crystal(id);
             self.crystals.retain(|c| c.id != id as u32);
             self.remove_remote_object(id as u32);
             self.remove_remote_small_projectiles(id as u32);

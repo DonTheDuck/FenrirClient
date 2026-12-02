@@ -179,6 +179,12 @@ impl Game<'_> {
         self.streaming.cutout_leaves = self.settings.cutout_leaves;
         self.streaming.opaque_ice = self.settings.horizon.opaque_ice;
         self.streaming.leaf_culling = leaf_culling;
+        // Fenrir's stream safe changes block models' variants and plants' offsets.
+        let stream_safe = self.settings.extras.pvp.fenrir.stream_safe;
+        let reload = reload
+            || horizon_client::pvp::STREAM_SAFE_MESHES
+                .swap(stream_safe, std::sync::atomic::Ordering::Relaxed)
+                != stream_safe;
         if reload {
             self.all_sections_changed();
         }
@@ -247,7 +253,9 @@ impl Game<'_> {
     pub(super) fn effective_render_distance(&self) -> i32 {
         effective_render_distance(
             self.settings.render_distance,
-            self.remote.as_ref().map_or(0, |remote| remote.view_distance),
+            self.remote
+                .as_ref()
+                .map_or(0, |remote| remote.view_distance),
         )
     }
 

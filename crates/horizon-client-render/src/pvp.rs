@@ -782,6 +782,100 @@ impl Combat {
     }
 }
 
+/// Fenrir's own PvP features (`docs/fenrir.md`), rebuilt from the mods they come from: Crystal
+/// Optimizer + Stay, StreamSafe Coords, No Self Pop, Combat Hitboxes+, Shield Fixes and Hero's
+/// Anchor Optimizer (each MIT or Apache-2.0, credited in THIRD_PARTY_NOTICES.md), and an
+/// old-style damage tilt written from scratch.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Fenrir {
+    /// A crystal you hit stops blocking your aim and your next crystal at once, before the server
+    /// confirms it, and comes back if the server didn't break it.
+    pub crystal_optimizer: bool,
+    /// How long a crystal you broke stays drawn, in ticks (0 to 200).
+    pub crystal_linger: u8,
+    /// The linger counts from the server's removal instead of your hit.
+    pub crystal_linger_from_server: bool,
+    /// Ticks the client waits for the server before showing a crystal again; 0 picks from ping.
+    pub crystal_confirm: u8,
+    /// A charged respawn anchor you set off outside the Nether turns into a see-through ghost at
+    /// once, instead of waiting for the server's explosion.
+    pub anchor_optimizer: bool,
+    /// No totem particles on yourself; other players keep theirs.
+    pub no_self_pop: bool,
+    /// Shield sounds right away for hits on and explosions at a raised shield.
+    pub shield_fixes: bool,
+    /// A shield only counts as up after vanilla's short raise delay.
+    pub shield_delay: bool,
+    /// The camera tilts the same way on every hit, as before 1.19.4.
+    pub legacy_tilt: bool,
+    /// F3+B hitboxes as Combat Hitboxes+ draws them: within `hitbox_range`, the target coloured,
+    /// shields and pearls marked, fireworks left out.
+    pub hitboxes: bool,
+    pub hitbox_colour: Colour,
+    pub hitbox_target: Colour,
+    /// Blocks: hitboxes farther than this are not drawn.
+    pub hitbox_range: u8,
+    /// Hitboxes show only while you hold a combat item.
+    pub hitbox_weapons_only: bool,
+    /// No arrows and bee stingers stuck in players.
+    pub hide_stuck_arrows: bool,
+    /// Coordinates on screen are shifted by a hidden offset (chunk-relative stays true), and
+    /// textures don't turn or plants shift by position, so a stream doesn't give your base away.
+    pub stream_safe: bool,
+    /// Fenrir's FPS-first settings were applied once ([`apply_fps_defaults`]).
+    pub fps_tuned: bool,
+}
+impl Default for Fenrir {
+    fn default() -> Self {
+        Self {
+            crystal_optimizer: true,
+            crystal_linger: 3,
+            crystal_linger_from_server: false,
+            crystal_confirm: 0,
+            anchor_optimizer: true,
+            no_self_pop: true,
+            shield_fixes: true,
+            shield_delay: false,
+            legacy_tilt: true,
+            hitboxes: true,
+            hitbox_colour: Colour::White,
+            hitbox_target: Colour::Red,
+            hitbox_range: 72,
+            hitbox_weapons_only: false,
+            hide_stuck_arrows: false,
+            stream_safe: false,
+            fps_tuned: false,
+        }
+    }
+}
+
+/// Fenrir's FPS-first settings, applied once to a new or an older install: render and
+/// simulation distance 8 at most, no VSync and no frame cap, no clouds or entity shadows, and
+/// fullbright. Each can be changed back in the settings, and is never applied again.
+pub fn apply_fps_defaults(s: &mut crate::settings::Settings) {
+    if s.extras.pvp.fenrir.fps_tuned {
+        return;
+    }
+    s.extras.pvp.fenrir.fps_tuned = true;
+    s.render_distance = s.render_distance.min(8);
+    s.simulation_distance = s.simulation_distance.min(8);
+    s.vsync = false;
+    s.max_fps = 260;
+    s.clouds = "false".into();
+    s.entity_shadows = false;
+    s.extras.fullbright = true;
+}
+/// Stream safe as the mesher reads it (set by the game when its setting changes): block models
+/// pick their variant without the position's seed, and plants keep no position offset.
+pub static STREAM_SAFE_MESHES: std::sync::atomic::AtomicBool =
+    std::sync::atomic::AtomicBool::new(false);
+pub fn stream_safe_meshes() -> bool {
+    STREAM_SAFE_MESHES.load(std::sync::atomic::Ordering::Relaxed)
+}
+pub const CRYSTAL_LINGER: (u8, u8) = (0, 200);
+pub const CRYSTAL_CONFIRM: (u8, u8) = (0, 30);
+pub const HITBOX_RANGES: (u8, u8) = (8, 128);
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct Pvp {
     pub crosshair: Crosshair,
@@ -795,6 +889,7 @@ pub struct Pvp {
     /// The key that opens the HUD editor from the game (unbound at first).
     pub editor_key: String,
     pub combat: Combat,
+    pub fenrir: Fenrir,
 }
 /// The HUD editor key's name for the controls (`Extras::set_key`).
 pub const HUD_EDITOR_KEY: &str = "horizon.hud_editor";
@@ -810,6 +905,7 @@ impl Default for Pvp {
             layout: crate::pvp_hud::Layout::default(),
             editor_key: "key.keyboard.unknown".into(),
             combat: Combat::default(),
+            fenrir: Fenrir::default(),
         }
     }
 }
@@ -819,6 +915,9 @@ fn flag(value: &str, d: bool) -> bool {
         "false" => false,
         _ => d,
     }
+}
+fn f_set(v: &mut bool, value: &str) {
+    *v = flag(value, *v);
 }
 fn num(value: &str, (lo, hi): (u8, u8), d: u8) -> u8 {
     value.parse::<u8>().map_or(d, |v| v.clamp(lo, hi))
@@ -918,6 +1017,38 @@ impl Pvp {
             "combatIndicator" => self.combat.indicator = flag(value, self.combat.indicator),
             "combatSounds" => self.combat.sounds = flag(value, self.combat.sounds),
             "combatRules" => self.combat.rules = flag(value, self.combat.rules),
+            "fenrirCrystalOptimizer" => f_set(&mut self.fenrir.crystal_optimizer, value),
+            "fenrirCrystalLinger" => {
+                self.fenrir.crystal_linger = num(value, CRYSTAL_LINGER, self.fenrir.crystal_linger)
+            }
+            "fenrirCrystalLingerFromServer" => {
+                f_set(&mut self.fenrir.crystal_linger_from_server, value)
+            }
+            "fenrirCrystalConfirm" => {
+                self.fenrir.crystal_confirm =
+                    num(value, CRYSTAL_CONFIRM, self.fenrir.crystal_confirm)
+            }
+            "fenrirAnchorOptimizer" => f_set(&mut self.fenrir.anchor_optimizer, value),
+            "fenrirNoSelfPop" => f_set(&mut self.fenrir.no_self_pop, value),
+            "fenrirShieldFixes" => f_set(&mut self.fenrir.shield_fixes, value),
+            "fenrirShieldDelay" => f_set(&mut self.fenrir.shield_delay, value),
+            "fenrirLegacyTilt" => f_set(&mut self.fenrir.legacy_tilt, value),
+            "fenrirHitboxes" => f_set(&mut self.fenrir.hitboxes, value),
+            "fenrirHitboxColour" => {
+                self.fenrir.hitbox_colour =
+                    Colour::parse(value).unwrap_or(self.fenrir.hitbox_colour)
+            }
+            "fenrirHitboxTarget" => {
+                self.fenrir.hitbox_target =
+                    Colour::parse(value).unwrap_or(self.fenrir.hitbox_target)
+            }
+            "fenrirHitboxRange" => {
+                self.fenrir.hitbox_range = num(value, HITBOX_RANGES, self.fenrir.hitbox_range)
+            }
+            "fenrirHitboxWeaponsOnly" => f_set(&mut self.fenrir.hitbox_weapons_only, value),
+            "fenrirHideStuckArrows" => f_set(&mut self.fenrir.hide_stuck_arrows, value),
+            "fenrirStreamSafe" => f_set(&mut self.fenrir.stream_safe, value),
+            "fenrirFpsTuned" => f_set(&mut self.fenrir.fps_tuned, value),
             "viewTime" => {
                 t.time = match value {
                     "off" => None,
@@ -1049,6 +1180,32 @@ impl Pvp {
             "combatFeel:{feel}\ncombatIndicator:{}\ncombatSounds:{}\ncombatRules:{}\n",
             c.indicator, c.sounds, c.rules
         );
+        let f = &self.fenrir;
+        let _ = write!(
+            out,
+            "fenrirCrystalOptimizer:{}\nfenrirCrystalLinger:{}\nfenrirCrystalLingerFromServer:{}\nfenrirCrystalConfirm:{}\nfenrirAnchorOptimizer:{}\nfenrirNoSelfPop:{}\nfenrirShieldFixes:{}\nfenrirShieldDelay:{}\nfenrirLegacyTilt:{}\n",
+            f.crystal_optimizer,
+            f.crystal_linger,
+            f.crystal_linger_from_server,
+            f.crystal_confirm,
+            f.anchor_optimizer,
+            f.no_self_pop,
+            f.shield_fixes,
+            f.shield_delay,
+            f.legacy_tilt,
+        );
+        let _ = write!(
+            out,
+            "fenrirHitboxes:{}\nfenrirHitboxColour:{}\nfenrirHitboxTarget:{}\nfenrirHitboxRange:{}\nfenrirHitboxWeaponsOnly:{}\nfenrirHideStuckArrows:{}\nfenrirStreamSafe:{}\nfenrirFpsTuned:{}\n",
+            f.hitboxes,
+            f.hitbox_colour.name(),
+            f.hitbox_target.name(),
+            f.hitbox_range,
+            f.hitbox_weapons_only,
+            f.hide_stuck_arrows,
+            f.stream_safe,
+            f.fps_tuned,
+        );
     }
 }
 
@@ -1070,6 +1227,7 @@ pub fn apply_preset(s: &mut crate::settings::Settings) {
     }
     s.toggle_sprint = true;
     s.toggle_crouch = true;
+    s.extras.fullbright = true;
     for id in PRESET_MODS {
         s.mods.turn_on(id);
     }
@@ -1193,13 +1351,65 @@ opts! {
         "Keeps the attack indicator under Legacy, which 1.8.9 didn't have.";
     CombatSounds, "combat_sounds", "1.8 hit sounds",
         "Under Legacy, leaves out the attack sounds 1.9 added (strong, weak, sweep, critical...). Hurt sounds stay.";
+    FenrirCrystalOptimizer, "fenrir_crystal_optimizer", "Crystal optimizer",
+        "A crystal you hit stops blocking your aim and your next crystal at once, without waiting for the server. If the server didn't break it, it comes back. Servers can turn this off.";
+    FenrirCrystalLinger, "fenrir_crystal_linger", "Crystal linger",
+        "How long a crystal you broke stays visible, in ticks (20 a second). It no longer blocks you meanwhile.";
+    FenrirCrystalLingerFrom, "fenrir_crystal_linger_from", "Linger counts from",
+        "Your hit, or the moment the server removes the crystal.";
+    FenrirCrystalConfirm, "fenrir_crystal_confirm", "Server wait",
+        "How long to wait for the server before a crystal it didn't break shows again. Auto picks it from your ping.";
+    FenrirAnchorOptimizer, "fenrir_anchor_optimizer", "Anchor optimizer",
+        "A charged respawn anchor you set off outside the Nether turns into a see-through ghost at once, instead of waiting for the server. You can still place against it.";
+    FenrirNoSelfPop, "fenrir_no_self_pop", "No self pop",
+        "Hides totem particles on yourself. Other players' pops still show.";
+    FenrirShieldFixes, "fenrir_shield_fixes", "Shield fixes",
+        "Plays the shield block and break sounds the moment you hit a raised shield or an explosion hits one, instead of after the server answers.";
+    FenrirShieldDelay, "fenrir_shield_delay", "Shield raise delay",
+        "Only count a shield as up after vanilla's short raise delay.";
+    FenrirLegacyTilt, "fenrir_legacy_tilt", "Old damage tilt",
+        "The camera tilts the same way on every hit, as before 1.19.4, instead of away from where the hit came from.";
+    FenrirHitboxes, "fenrir_hitboxes", "Combat hitboxes",
+        "Changes F3+B hitboxes for fights: only nearby ones, the one you aim at coloured, raised shields and thrown pearls marked, fireworks left out.";
+    FenrirHitboxColour, "fenrir_hitbox_colour", "Hitbox colour", "The colour of hitboxes.";
+    FenrirHitboxTarget, "fenrir_hitbox_target", "Target colour",
+        "The colour of the hitbox you aim at and of a player who was just hit.";
+    FenrirHitboxRange, "fenrir_hitbox_range", "Hitbox range", "Hitboxes farther away than this are not drawn.";
+    FenrirHitboxWeaponsOnly, "fenrir_hitbox_weapons_only", "Only with combat items",
+        "Hitboxes show only while you hold a sword, axe, mace, bow, crystal, pearl or another combat item.";
+    FenrirHideStuckArrows, "fenrir_hide_stuck_arrows", "Hide stuck arrows",
+        "No arrows or bee stingers stuck in players.";
+    FenrirStreamSafe, "fenrir_stream_safe", "Stream safe",
+        "For streaming: coordinates on screen are shifted by a secret offset (the position inside a chunk stays true), and block textures stop turning and plants stop shifting by position, so viewers can't work out where your base is.";
     CombatRules, "combat_rules", "1.8 combat in worlds you host",
         "Single player and the worlds you open to LAN fight by 1.8.9's rules: no attack cooldown or sweep, 1.8 weapon damage, Strength, Sharpness and critical hits. Servers you join keep their own rules.";
 }
 /// The PvP & HUD page: headers (language keys) and options.
 pub fn rows() -> Vec<Result<Opt, &'static str>> {
     use Opt::*;
-    let mut rows = vec![Err("horizon.pvp.header.crosshair")];
+    let mut rows = vec![Err("horizon.pvp.header.fenrir")];
+    rows.extend(
+        [
+            FenrirCrystalOptimizer,
+            FenrirCrystalLinger,
+            FenrirCrystalLingerFrom,
+            FenrirCrystalConfirm,
+            FenrirAnchorOptimizer,
+            FenrirNoSelfPop,
+            FenrirShieldFixes,
+            FenrirShieldDelay,
+            FenrirLegacyTilt,
+            FenrirHitboxes,
+            FenrirHitboxColour,
+            FenrirHitboxTarget,
+            FenrirHitboxRange,
+            FenrirHitboxWeaponsOnly,
+            FenrirHideStuckArrows,
+            FenrirStreamSafe,
+        ]
+        .map(Ok),
+    );
+    rows.push(Err("horizon.pvp.header.crosshair"));
     rows.extend(
         [
             Crosshair,
@@ -1300,6 +1510,22 @@ impl Opt {
             ViewTime | ViewWeather => None,
             ChatTimestamps | ChatCompact | ChatCopy | ChatSearch => None,
             CombatFeel | CombatIndicator | CombatSounds | CombatRules => None,
+            FenrirCrystalOptimizer
+            | FenrirAnchorOptimizer
+            | FenrirNoSelfPop
+            | FenrirShieldFixes
+            | FenrirLegacyTilt
+            | FenrirHitboxes
+            | FenrirHideStuckArrows
+            | FenrirStreamSafe => None,
+            FenrirCrystalLinger | FenrirCrystalLingerFrom | FenrirCrystalConfirm => {
+                Some(FenrirCrystalOptimizer)
+            }
+            FenrirShieldDelay => Some(FenrirShieldFixes),
+            FenrirHitboxColour
+            | FenrirHitboxTarget
+            | FenrirHitboxRange
+            | FenrirHitboxWeaponsOnly => Some(FenrirHitboxes),
             HudPingCorner => Some(HudPing),
             HudCoordsCorner => Some(HudCoords),
             HudServerCorner => Some(HudServer),
@@ -1344,6 +1570,16 @@ impl Opt {
             Opt::CombatIndicator => p.combat.indicator,
             Opt::CombatSounds => p.combat.sounds,
             Opt::CombatRules => p.combat.rules,
+            Opt::FenrirCrystalOptimizer => p.fenrir.crystal_optimizer,
+            Opt::FenrirAnchorOptimizer => p.fenrir.anchor_optimizer,
+            Opt::FenrirNoSelfPop => p.fenrir.no_self_pop,
+            Opt::FenrirShieldFixes => p.fenrir.shield_fixes,
+            Opt::FenrirShieldDelay => p.fenrir.shield_delay,
+            Opt::FenrirLegacyTilt => p.fenrir.legacy_tilt,
+            Opt::FenrirHitboxes => p.fenrir.hitboxes,
+            Opt::FenrirHitboxWeaponsOnly => p.fenrir.hitbox_weapons_only,
+            Opt::FenrirHideStuckArrows => p.fenrir.hide_stuck_arrows,
+            Opt::FenrirStreamSafe => p.fenrir.stream_safe,
             _ => return None,
         })
     }
@@ -1400,6 +1636,18 @@ impl Opt {
                 false => crate::lang::get_or("horizon.pvp.combat_feel.modern", "Modern"),
             },
             Opt::ViewTime => p.tweaks.time.map_or_else(world_label, ViewTime::label),
+            Opt::FenrirCrystalLinger => format!("{}t", p.fenrir.crystal_linger),
+            Opt::FenrirCrystalLingerFrom => match p.fenrir.crystal_linger_from_server {
+                true => crate::lang::get_or("horizon.pvp.fenrir_linger.server", "Server"),
+                false => crate::lang::get_or("horizon.pvp.fenrir_linger.hit", "Hit"),
+            },
+            Opt::FenrirCrystalConfirm => match p.fenrir.crystal_confirm {
+                0 => crate::lang::get_or("horizon.pvp.fenrir_confirm.auto", "Auto"),
+                v => format!("{v}t"),
+            },
+            Opt::FenrirHitboxColour => p.fenrir.hitbox_colour.label(),
+            Opt::FenrirHitboxTarget => p.fenrir.hitbox_target.label(),
+            Opt::FenrirHitboxRange => format!("{}", p.fenrir.hitbox_range),
             Opt::ViewWeather => p
                 .tweaks
                 .weather
@@ -1502,6 +1750,43 @@ impl Opt {
             Opt::CombatIndicator => p.combat.indicator = !p.combat.indicator,
             Opt::CombatSounds => p.combat.sounds = !p.combat.sounds,
             Opt::CombatRules => p.combat.rules = !p.combat.rules,
+            Opt::FenrirCrystalOptimizer => p.fenrir.crystal_optimizer = !p.fenrir.crystal_optimizer,
+            Opt::FenrirCrystalLinger => {
+                let v = p.fenrir.crystal_linger;
+                let by = if v > 20 || (v == 20 && !back) { 10 } else { 1 };
+                p.fenrir.crystal_linger = step_by(v, CRYSTAL_LINGER, by, back);
+            }
+            Opt::FenrirCrystalLingerFrom => {
+                p.fenrir.crystal_linger_from_server = !p.fenrir.crystal_linger_from_server
+            }
+            Opt::FenrirCrystalConfirm => {
+                p.fenrir.crystal_confirm = step_num(
+                    p.fenrir.crystal_confirm,
+                    CRYSTAL_CONFIRM.0,
+                    CRYSTAL_CONFIRM.1,
+                    back,
+                )
+            }
+            Opt::FenrirAnchorOptimizer => p.fenrir.anchor_optimizer = !p.fenrir.anchor_optimizer,
+            Opt::FenrirNoSelfPop => p.fenrir.no_self_pop = !p.fenrir.no_self_pop,
+            Opt::FenrirShieldFixes => p.fenrir.shield_fixes = !p.fenrir.shield_fixes,
+            Opt::FenrirShieldDelay => p.fenrir.shield_delay = !p.fenrir.shield_delay,
+            Opt::FenrirLegacyTilt => p.fenrir.legacy_tilt = !p.fenrir.legacy_tilt,
+            Opt::FenrirHitboxes => p.fenrir.hitboxes = !p.fenrir.hitboxes,
+            Opt::FenrirHitboxColour => {
+                p.fenrir.hitbox_colour = p.fenrir.hitbox_colour.step_solid(back)
+            }
+            Opt::FenrirHitboxTarget => {
+                p.fenrir.hitbox_target = p.fenrir.hitbox_target.step_solid(back)
+            }
+            Opt::FenrirHitboxRange => {
+                p.fenrir.hitbox_range = step_by(p.fenrir.hitbox_range, HITBOX_RANGES, 8, back)
+            }
+            Opt::FenrirHitboxWeaponsOnly => {
+                p.fenrir.hitbox_weapons_only = !p.fenrir.hitbox_weapons_only
+            }
+            Opt::FenrirHideStuckArrows => p.fenrir.hide_stuck_arrows = !p.fenrir.hide_stuck_arrows,
+            Opt::FenrirStreamSafe => p.fenrir.stream_safe = !p.fenrir.stream_safe,
             Opt::ViewWeather => {
                 let all: Vec<_> = std::iter::once(None)
                     .chain(ViewWeather::ALL.map(Some))
