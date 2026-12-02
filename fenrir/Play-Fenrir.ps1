@@ -28,6 +28,27 @@ $data = Join-Path $env:LOCALAPPDATA "FenrirClient"
 $gameDir = Join-Path $data "game"
 New-Item -ItemType Directory -Force -Path $gameDir, (Join-Path $data "home") | Out-Null
 
+# An update delivered in pieces (horizon-client.exe.part0, part1, ... and horizon-client.exe.sha256):
+# join them into the new game, check it, and remove the pieces.
+$parts = Get-ChildItem $root -Filter "horizon-client.exe.part*" | Sort-Object { [int]($_.Name -replace '.*part', '') }
+$expected = Join-Path $root "horizon-client.exe.sha256"
+if ($parts -and (Test-Path $expected)) {
+    Write-Host "Applying the Fenrir update..."
+    $new = Join-Path $root "horizon-client.exe.new"
+    $out = [System.IO.File]::Create($new)
+    foreach ($part in $parts) { $bytes = [System.IO.File]::ReadAllBytes($part.FullName); $out.Write($bytes, 0, $bytes.Length) }
+    $out.Close()
+    $want = (Get-Content $expected -Raw).Trim().ToLower()
+    if ((Get-FileHash $new -Algorithm SHA256).Hash.ToLower() -eq $want) {
+        Move-Item -Force $new (Join-Path $root "horizon-client.exe")
+        $parts | Remove-Item
+        Remove-Item $expected
+    } else {
+        Remove-Item $new
+        Write-Host "The update's pieces don't match; starting the current version."
+    }
+}
+
 $prepare = Join-Path $root "horizon-prepare.exe"
 $game = Join-Path $root "horizon-client.exe"
 
