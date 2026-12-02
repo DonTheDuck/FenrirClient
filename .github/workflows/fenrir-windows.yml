@@ -1,0 +1,53 @@
+name: Fenrir Windows build
+# Builds a Fenrir Client test build for Windows x64 on GitHub's hosted runner and uploads it as a zip
+# artifact. Run it by hand (Actions tab, "Fenrir Windows build", Run workflow). It holds no secrets and
+# no Minecraft files: players prepare those from their own copy with Play-Fenrir.ps1.
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 120
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - id: rust
+        run: echo "version=$(cat tools/ci/rust-version)" >> "$GITHUB_OUTPUT"
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ steps.rust.outputs.version }}
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: fenrir-windows
+      - name: Build the game and the resource preparer
+        run: cargo build --profile fast --locked -p horizon-game --bin horizon-client -p horizon-prepare --bin horizon-prepare
+      - name: Both programs start
+        run: |
+          target/fast/horizon-client.exe --help | grep -q -- '--resources'
+          target/fast/horizon-prepare.exe --help | grep -q -- '--minecraft-dir'
+      - name: Package
+        run: |
+          set -euo pipefail
+          out=FenrirClient-windows-x64
+          mkdir -p "$out/crates/horizon-prepare/src" "$out/mods/horizon/src/test"
+          cp target/fast/horizon-client.exe target/fast/horizon-prepare.exe "$out/"
+          cp fenrir/Play-Fenrir.ps1 fenrir/Play-Fenrir.cmd "$out/"
+          # horizon-prepare compiles its Java exporters from these sources with the player's JDK, and
+          # checks them against research-lock.json; both must sit beside it (its --root).
+          cp research-lock.json "$out/"
+          cp crates/horizon-prepare/src/exporters.rs "$out/crates/horizon-prepare/src/"
+          cp -r mods/horizon/src/test/java "$out/mods/horizon/src/test/"
+          cp -r LICENSE LICENSES NOTICE.md PROVENANCE.md THIRD_PARTY_NOTICES.md "$out/"
+          echo "Fenrir Client test build from $GITHUB_SHA" > "$out/BUILD.txt"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: FenrirClient-windows-x64
+          path: FenrirClient-windows-x64
+          if-no-files-found: error
+          retention-days: 14

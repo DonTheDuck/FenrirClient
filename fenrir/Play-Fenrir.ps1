@@ -1,0 +1,59 @@
+# Fenrir Client test build: prepares the game files from your own Minecraft once, then starts Fenrir.
+#
+# No Microsoft sign-in yet: single player works, and offline-mode servers (online-mode=false) let you
+# join under the name you pick. Online-mode servers will refuse you until Fenrir's sign-in is approved.
+#
+# Needs: JDK 25 (for preparing the game files), and Minecraft: Java Edition 26.3 played once in the
+# official launcher.
+#
+#   .\Play-Fenrir.ps1                                  # title screen
+#   .\Play-Fenrir.ps1 -World TestWorld                 # straight into a single-player world
+#   .\Play-Fenrir.ps1 -Server localhost:25565 -Name Duck
+#   .\Play-Fenrir.ps1 -Resources <folder>              # reuse game files another Horizon install prepared
+
+param(
+    [string]$Name = "FenrirDev",
+    [string]$Server = "",
+    [string]$World = "",
+    [string]$Resources = ""
+)
+
+$ErrorActionPreference = "Stop"
+$root = $PSScriptRoot
+$resources = if ($Resources -ne "") { $Resources } else { Join-Path $root "resources\26.3" }
+$data = Join-Path $env:LOCALAPPDATA "FenrirClient"
+$gameDir = Join-Path $data "game"
+New-Item -ItemType Directory -Force -Path $gameDir, (Join-Path $data "home") | Out-Null
+
+$prepare = Join-Path $root "horizon-prepare.exe"
+$game = Join-Path $root "horizon-client.exe"
+
+& $prepare --root $root --check --output $resources | Out-Null
+if ($LASTEXITCODE -ne 0) {
+    $serverJar = Join-Path $data "server-26.3.jar"
+    if (-not (Test-Path $serverJar)) {
+        Write-Host "Downloading Mojang's 26.3 server jar (needed once to prepare the game files)..."
+        $manifest = Invoke-RestMethod "https://piston-meta.mojang.com/mc/game/version_manifest_v2.json"
+        $entry = $manifest.versions | Where-Object { $_.id -eq "26.3" }
+        $version = Invoke-RestMethod $entry.url
+        Invoke-WebRequest $version.downloads.server.url -OutFile $serverJar
+    }
+    Write-Host "Preparing the game files from your own Minecraft 26.3 install (a few minutes, once)..."
+    & $prepare --root $root --prepare --complete --server-jar $serverJar --output $resources
+    if ($LASTEXITCODE -ne 0) {
+        Write-Host ""
+        Write-Host "Preparing failed. Check that Minecraft 26.3 has been played once in the official launcher,"
+        Write-Host "and that JDK 25 is installed (https://adoptium.net, Temurin 25)."
+        Read-Host "Press Enter to close"
+        exit 1
+    }
+}
+
+$env:HORIZON_HOME = Join-Path $data "home"
+
+$gameArgs = @("--resources", $resources, "--game-dir", $gameDir, "--name", $Name)
+if ($World -ne "") { $gameArgs += @("--world", $World) }
+elseif ($Server -ne "") { $gameArgs += @("--server", $Server) }
+
+Write-Host "Starting Fenrir Client as $Name..."
+& $game @gameArgs
