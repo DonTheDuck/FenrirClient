@@ -43,17 +43,21 @@ pub fn location() -> String {
     std::env::var("HORIZON_MOD_INDEX")
         .ok()
         .filter(|v| !v.is_empty())
-        .unwrap_or_else(|| INDEX_URL.to_owned())
+        // Fenrir: no registry of its own yet, and not Horizon's.
+        .unwrap_or_default()
 }
 
 /// A local test registry: its files may be `file://` paths.
 fn is_local(at: &str) -> bool {
-    !at.starts_with("https://")
+    !at.is_empty() && !at.starts_with("https://")
 }
 
 /// The index from `at`, kept in `home`'s [`CACHE`]; the kept copy when the
 /// registry can't be reached.
 pub fn load_index(home: &Path, at: &str) -> Result<Index, String> {
+    if at.is_empty() {
+        return Err("Fenrir Client has no mod registry yet".into());
+    }
     let local = is_local(at);
     let parse = |text: &str| match local {
         true => Index::parse_local(text),
