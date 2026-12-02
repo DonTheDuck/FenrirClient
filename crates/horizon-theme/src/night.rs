@@ -125,7 +125,7 @@ pub struct Night {
 }
 
 pub const NIGHT: Night = Night {
-    sky: [0x07061a, 0x140f38, 0x2a1656, 0x5b2a78, 0xb0477d, 0xf08a5d],
+    sky: [0x0b0626, 0x1c0b4a, 0x3a0f6e, 0x74168a, 0xc0287f, 0xf0607f],
     page: 0x0e0b26,
     side: 0x0a0820,
     card: 0x15112e,
@@ -138,18 +138,18 @@ pub const NIGHT: Night = Night {
     ink: 0xf4f2ff,
     ink_soft: 0xcfc9ea,
     muted: 0xa59fc6,
-    accent: 0x7656fa,
-    accent_hi: 0xa08cff,
+    accent: 0xcc1f95,
+    accent_hi: 0xff8ad8,
     on_accent: 0xffffff,
     success: 0x5fd39a,
     warn: 0xf5b45a,
     danger: 0xff8a78,
     dark: true,
     art: SkyArt {
-        sun: [0xffe28c, 0xffbf66, 0xff944f],
+        sun: [0xfff275, 0xff9e7a, 0xff4fa0],
         far: 0x3a1f5e,
         near: 0x150f2e,
-        cloud: [0x3b2869, 0x6e3a7e, 0xc96a86],
+        cloud: [0x3b1f6e, 0x7a2a84, 0xd0548f],
         lit: [0x5a3f8a, 0x9c5a92, 0xf7a98a],
         shade: 0x2a1a4c,
         star: 0xf4f2ff,
@@ -160,7 +160,7 @@ pub const NIGHT: Night = Night {
 
 /// The light appearance: the same sky at dawn, pale blue to peach, with the night's violet.
 pub const DAWN: Night = Night {
-    sky: [0xc9d3f2, 0xdcd8f3, 0xead5ec, 0xf5d3d8, 0xf9d6bd, 0xfbe4c6],
+    sky: [0xc8f0f7, 0xd9e4fb, 0xe9dcf6, 0xf6d6ee, 0xfcd6e2, 0xffe3d1],
     page: 0xe9e6f6,
     side: 0xe1ddf1,
     card: 0xfdfcff,
@@ -173,8 +173,8 @@ pub const DAWN: Night = Night {
     ink: 0x1b1530,
     ink_soft: 0x3b3354,
     muted: 0x585071,
-    accent: 0x5b3fd6,
-    accent_hi: 0x5333c9,
+    accent: 0xb3127a,
+    accent_hi: 0xa3106e,
     on_accent: 0xffffff,
     success: 0x136336,
     warn: 0x7a4f00,
