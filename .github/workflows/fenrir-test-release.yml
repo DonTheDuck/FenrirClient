@@ -1,0 +1,33 @@
+name: Fenrir test build to draft release
+# Copies a finished "Fenrir Windows build" artifact into a draft release named test-build, so the zip can
+# be fetched with `gh release download`. Draft releases are visible only to people with write access.
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: The run ID of a successful "Fenrir Windows build"
+        required: true
+permissions:
+  contents: write
+  actions: read
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: FenrirClient-windows-x64
+          path: FenrirClient-windows-x64
+          run-id: ${{ inputs.run_id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Zip and attach to the draft release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RUN_ID: ${{ inputs.run_id }}
+        run: |
+          set -euo pipefail
+          zip -qr FenrirClient-windows-x64.zip FenrirClient-windows-x64
+          gh release delete test-build --repo "$GITHUB_REPOSITORY" --yes --cleanup-tag 2>/dev/null || true
+          gh release create test-build FenrirClient-windows-x64.zip --repo "$GITHUB_REPOSITORY" \
+            --draft --target "$GITHUB_SHA" --title "Fenrir Client test build" \
+            --notes "Windows x64 test build from run $RUN_ID. Not for distribution."
