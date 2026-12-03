@@ -30,8 +30,9 @@ impl Game<'_> {
             return Ok(());
         }
         if self.sort_key_press(key)
-            || horizon_client::keybinds::key_name(key)
-                .is_some_and(|name| self.hud_editor_key_press(name))
+            || horizon_client::keybinds::key_name(key).is_some_and(|name| {
+                self.hud_editor_key_press(name) || self.fenrir_menu_key_press(name)
+            })
         {
             return Ok(());
         }
@@ -97,6 +98,7 @@ impl Game<'_> {
                 Screen::Mod => self.close_mod_screen(),
                 Screen::Studio => self.close_studio_screen(),
                 Screen::HudEditor => self.close_hud_editor(),
+                Screen::FenrirMenu => self.close_fenrir_menu(),
             },
             // `checkHotbarKeyPressed`: the keys the controls bind to the off
             // hand and the hotbar slots, so a rebound key swaps instead of
