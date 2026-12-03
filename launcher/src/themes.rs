@@ -513,7 +513,7 @@ pub const TAIGA: Theme = Theme {
 };
 
 /// Horizon's own theme's line in Settings.
-pub const HORIZON_DESCRIPTION: &str = "The pixel sunset";
+pub const HORIZON_DESCRIPTION: &str = "Synthwave night";
 
 /// The launcher themes past Horizon's own sky: the featured families first, then the older ones.
 pub const THEMES: [Theme; 10] = [

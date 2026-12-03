@@ -868,7 +868,7 @@ impl Launcher {
             Fix::Prepare => match self.selected().cloned() {
                 Some(tag) if backend::is_prepared(&tag) => {
                     self.server_job("Copying the game files", move |log| {
-                        log(format!("Copying the game files prepared for Horizon {tag}"));
+                        log(format!("Copying the game files prepared for Fenrir {tag}"));
                         servers::set_up(&tag)
                             .map(|_| "The game files are ready. Press Start again.".to_string())
                             .map_err(Problem::plain)
@@ -933,7 +933,7 @@ impl Launcher {
             horizon_launcher::worlds::list(&backend::game_home())
                 .into_iter()
                 .map(|w| {
-                    let line = format!("Horizon · {} · {}", tr(w.mode), bytes(w.size));
+                    let line = format!("Fenrir · {} · {}", tr(w.mode), bytes(w.size));
                     (w.path, (w.name, line))
                 })
                 .collect()
@@ -1412,7 +1412,8 @@ impl Launcher {
         }
         // The banner, with a "Hide" once it has been on screen a while: hiding it hides the
         // sidebar's card too, for good. Nothing at all once hidden.
-        let partner = (!self.settings.partner_hidden).then(|| {
+        // Fenrir: no partner (Horizon's sponsor) banner.
+        let partner = (false && !self.settings.partner_hidden).then(|| {
             let mut slot = div().relative().w(px(600.)).child(super::partner::banner(
                 "partner-servers",
                 600.,
@@ -1521,7 +1522,7 @@ impl Launcher {
             let result = (|| {
                 if servers::program().is_none() {
                     let tag =
-                        tag.ok_or_else(|| Problem::plain("Install a Horizon version first."))?;
+                        tag.ok_or_else(|| Problem::plain("Install a Fenrir version first."))?;
                     servers::set_up(&tag).map_err(Problem::plain)?;
                 }
                 if !dir.join("server.toml").is_file() {
@@ -2795,8 +2796,8 @@ impl Launcher {
                 &[("tag", tag), ("release", &release)],
             ),
             (None, Some(_), _) => trf("Up to date: Fenrir {release}.", &[("release", &release)]),
-            (None, None, Some((last, _))) => format!("Horizon {release}. {last}"),
-            (None, None, None) => format!("Horizon {release}."),
+            (None, None, Some((last, _))) => format!("Fenrir {release}. {last}"),
+            (None, None, None) => format!("Fenrir {release}."),
         };
         let control = match available {
             Some(tag) => {
@@ -2806,7 +2807,7 @@ impl Launcher {
                         this.servers.update = None;
                         if let Some(dir) = this.servers.open.clone() {
                             let done = format!(
-                                "Updated to Horizon {tag}. The world was backed up first (Backups)."
+                                "Updated to Fenrir {tag}. The world was backed up first (Backups)."
                             );
                             this.server_job(format!("Updating to {tag}"), move |log| {
                                 servers::run_streamed(&dir, &["update"], log).map(|_| done)
@@ -2850,7 +2851,7 @@ impl Launcher {
             .flex_col()
             .border_t_1()
             .border_color(rule)
-            .child(self.setting_row("This server's Horizon", about, control.into_any_element()));
+            .child(self.setting_row("This server's Fenrir", about, control.into_any_element()));
         if self.servers.setting("updates", "keep").is_some() {
             rows = rows.child(self.setting_row(
                 "Older versions kept",

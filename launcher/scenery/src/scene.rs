@@ -26,9 +26,10 @@ use std::f64::consts::PI;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
+// Fenrir: a synthwave night, deep navy through violet to hot pink at the horizon.
 const SKY: [u32; 15] = [
-    0x0a0919, 0x0f0c28, 0x151136, 0x1d1444, 0x281850, 0x361b5b, 0x481e66, 0x5d236e, 0x752873,
-    0x902f76, 0xab3a75, 0xc64a71, 0xde5f6a, 0xef7c63, 0xf89d62,
+    0x07051a, 0x0b0626, 0x110833, 0x180b42, 0x1f0d4f, 0x2a0f5c, 0x3a1068, 0x4d1272, 0x631379,
+    0x7c167f, 0x981a84, 0xb31f86, 0xcc2a86, 0xe33d88, 0xf5598d,
 ];
 const SKY_STEPS: usize = SKY.len() - 4;
 /// The sky gradient's stop positions, `(i / SKY_STEPS)^(1 / 2.3)`: `sky_rgb` runs once per
@@ -36,12 +37,15 @@ const SKY_STEPS: usize = SKY.len() - 4;
 static SKY_STOPS: std::sync::LazyLock<[f64; SKY_STEPS + 1]> = std::sync::LazyLock::new(|| {
     std::array::from_fn(|i| (i as f64 / SKY_STEPS as f64).powf(1. / 2.3))
 });
+// Fenrir's striped sun: yellow at the top to hot pink at the bottom.
 const SUN: [u32; 7] = [
-    0xfff5d2, 0xffe4a0, 0xffca78, 0xffac5f, 0xff8c58, 0xfb6c62, 0xee5277,
+    0xfff7a8, 0xfff275, 0xffc865, 0xff9e7a, 0xff7a95, 0xff58a8, 0xff4fb8,
 ];
-const HALO: u32 = 0xff8d6a;
-const FOG: u32 = 0xe0697c;
-const RIM: u32 = 0xffb27c;
+const HALO: u32 = 0xff5fb0;
+const FOG: u32 = 0xd9449a;
+const RIM: u32 = 0xff9ad6;
+/// The neon grid on the ground and the line where it meets the sky.
+const GRID: u32 = 0xff4fb8;
 const CLOUD_HIGH: u32 = 0x5f2c7c;
 const CLOUD_LOW: u32 = 0xc95985;
 const CLOUD_TOP: u32 = 0xf3a6bd;
@@ -239,7 +243,8 @@ impl Model {
         let w = (width / px).ceil() as i32;
         let h = (height / px).ceil() as i32;
         let land = land_height / px;
-        let horizon = round(h as f64 - land * 0.55) as i32;
+        // Fenrir: a lower horizon than the sunset's, for more of the neon grid.
+        let horizon = round(h as f64 - land * 0.85) as i32;
         let r = round(land * 0.4 * sun_scale) as i32;
         let sun = (
             round(w as f64 * sun_x) as i32,
@@ -363,51 +368,26 @@ impl Model {
         };
         let hz = horizon as f64;
         let mut ridges = vec![
+            // Fenrir: dark violet mountains with a neon rim, then flat ground for the grid,
+            // its first row the glowing horizon line.
             ridge(
                 11,
                 hz,
-                land * 0.3,
+                land * 0.34,
                 2,
                 170.,
                 0.2,
                 0.25,
-                0x3f1f5c,
-                0xc45a7f,
+                0x2a0b4f,
+                0xff4fb8,
                 1.,
             ),
-            ridge(
-                23,
-                hz + land * 0.22,
-                land * 0.36,
-                3,
-                130.,
-                0.35,
-                0.55,
-                0x25123e,
-                0x7a3068,
-                0.8,
-            ),
-            ridge(
-                37,
-                hz + land * 0.5,
-                land * 0.38,
-                4,
-                100.,
-                0.5,
-                1.,
-                0x100a1f,
-                0x2c1640,
-                0.6,
-            ),
+            ridge(23, hz, 0., 2, 130., 1., 0.55, 0x12052a, GRID, 1.),
+            ridge(37, hz, 0., 2, 100., 1., 1., 0x12052a, GRID, 1.),
         ];
-        let mut col = MARGIN + (rand.next() * 12.).floor() as i32;
-        while col < cols - 8 {
-            let sprite = (rand.next() * TREES.len() as f64).floor() as usize;
-            ridges[2].trees.push((col, sprite));
-            col += 14 + (rand.next() * 30.).floor() as i32;
-        }
+        let _ = (&mut ridges, &TREES);
 
-        let flies = (0..round(w as f64 / 36.) as usize)
+        let flies = (0..0usize)
             .map(|_| Firefly {
                 x: rand.next() * w as f64,
                 y: hz + land * (0.3 + rand.next() * 0.6),
@@ -1101,6 +1081,40 @@ impl Render for Scene {
             })
             .collect();
 
+        // Fenrir's neon grid on the ground: lines across that roll towards the viewer, and lines
+        // that run to the sun's vanishing point, in texels (x, y, length, alpha).
+        let grid_colour = tinted_u32(GRID, tint);
+        let mut grid: Vec<(i32, i32, i32, f64)> = Vec::new();
+        let ground = m.horizon + 1;
+        let depth = (m.h - ground).max(1);
+        let roll = (time * 0.45).fract();
+        for k in 0..12 {
+            let f = (k as f64 + roll) / 12.;
+            let y = ground + (depth as f64 * f.powf(2.2)).round() as i32;
+            if y < m.h {
+                grid.push((0, y, m.w, 0.25 + 0.75 * f));
+            }
+        }
+        let vx = (m.sun.0 as f64 + round(-view.0 * 1.5)) as i32;
+        let spread = (m.w as f64 / 4.).max(4.);
+        for i in -14i32..=14 {
+            let bottom = vx as f64 + i as f64 * spread;
+            let at = |y: i32| {
+                let t = (y - ground) as f64 / depth as f64;
+                (vx as f64 + (bottom - vx as f64) * t).round() as i32
+            };
+            for y in ground..m.h {
+                // A run to the next row's column, so shallow lines stay unbroken.
+                let (a, b) = (at(y), at(y + 1));
+                let (from, to) = (a.min(b), a.max(b));
+                let (from, to) = (from.max(0), to.min(m.w - 1));
+                if from <= to {
+                    let t = (y - ground) as f64 / depth as f64;
+                    grid.push((from, y, to - from + 1, 0.2 + 0.8 * t));
+                }
+            }
+        }
+
         let mut root = div()
             .absolute()
             .top_0()
@@ -1157,6 +1171,13 @@ impl Render for Scene {
             canvas(
                 |_, _, _| {},
                 move |bounds, (), window, _| {
+                    for (x, y, len, a) in grid {
+                        let b = Bounds::new(
+                            bounds.origin + point(px(x as f32 * tx), px(y as f32 * tx)),
+                            size(px(len as f32 * tx), px(tx)),
+                        );
+                        window.paint_quad(fill(b, alpha(grid_colour, a)));
+                    }
                     for (x, y, a) in flies {
                         let at = |dx: i32, dy: i32, a: f64| {
                             let b = Bounds::new(

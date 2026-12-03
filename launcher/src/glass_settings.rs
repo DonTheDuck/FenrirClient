@@ -36,7 +36,7 @@ const INDEX: [&[&str]; 10] = [
     &[
         "Language",
         "While playing",
-        "Show the Horizon logo at startup",
+        "Show the Fenrir logo at startup",
     ],
     &[
         "Theme",
@@ -596,7 +596,7 @@ impl Launcher {
             .gap(px(8.))
             .child(tile(
                 self.horizon_mark(42.),
-                "Horizon".into(),
+                "Fenrir".into(),
                 installed.unwrap_or_else(|| tr("Nightly").to_string()),
                 div()
                     .flex()
@@ -707,7 +707,7 @@ impl Launcher {
                     0,
                     tr("Applications menu"),
                     note(if self.settings.desktop_entry() {
-                        "Horizon and its icon are in your desktop's menu."
+                        "Fenrir and its icon are in your desktop's menu."
                     } else {
                         "Not in your desktop's menu."
                     }),

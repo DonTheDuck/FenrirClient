@@ -181,7 +181,8 @@ impl Page {
     /// `wardrobe` (`Launcher::wardrobe_shown`).
     fn in_top_bar(wardrobe: bool) -> impl Iterator<Item = (Page, &'static str, &'static str)> {
         Self::ALL.into_iter().filter(move |(page, ..)| match page {
-            Page::Settings => false,
+            // Fenrir: one game build, so no Versions page in the bar.
+            Page::Settings | Page::Versions => false,
             Page::Wardrobe | Page::Shop => wardrobe,
             _ => true,
         })

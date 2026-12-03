@@ -20,19 +20,18 @@ use std::collections::HashMap;
 use std::path::PathBuf;
 
 /// The kinds, as the Mods page's tabs: name and icon.
-const KINDS: [(PackKind, &str, &str); 5] = [
-    (PackKind::Mod, "Mods", "box"),
-    (PackKind::Modpack, "Modpacks", "archive"),
+/// Fenrir: a PvP player's kinds, resource packs first; no modpacks or data packs.
+const KINDS: [(PackKind, &str, &str); 3] = [
     (PackKind::ResourcePack, "Resource packs", "image"),
+    (PackKind::Mod, "Mods", "box"),
     (PackKind::Shader, "Shader packs", "zap"),
-    (PackKind::DataPack, "Data packs", "notes"),
 ];
 /// Java mods checked at once.
 const CHECKING: usize = 2;
 /// The sources to pick from on the tabs that have both ([`switches`]); CurseForge is shown
 /// beside them as coming soon.
 pub(super) const SOURCES: [(SourceId, &str); 2] = [
-    (SourceId::Horizon, "Horizon"),
+    (SourceId::Horizon, "Fenrir"),
     (SourceId::Modrinth, "Modrinth"),
 ];
 const PAGE: usize = 20;
@@ -192,7 +191,7 @@ impl Mods {
             Ok("resourcepacks") => PackKind::ResourcePack,
             Ok("shaders") => PackKind::Shader,
             Ok("datapacks") => PackKind::DataPack,
-            _ => PackKind::Mod,
+            _ => PackKind::ResourcePack,
         };
         Self {
             kind,
