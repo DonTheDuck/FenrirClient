@@ -462,8 +462,7 @@ impl Launcher {
         let shown = m.shown();
         if shown.is_empty() {
             let line = if !m.results.is_empty() {
-                tr("Nothing found that runs in Fenrir. Show everything lists the rest.")
-                    .to_string()
+                tr("Nothing found that runs in Fenrir. Show everything lists the rest.").to_string()
             } else if m.searching || !m.searched {
                 tr("Searching…").to_string()
             } else if let Some(target) = m.java_for(m.kind) {
@@ -481,8 +480,7 @@ impl Launcher {
             } else if m.everything {
                 tr("Nothing found.").to_string()
             } else {
-                tr("Nothing found that runs in Fenrir. Show everything lists the rest.")
-                    .to_string()
+                tr("Nothing found that runs in Fenrir. Show everything lists the rest.").to_string()
             };
             let line = ui::text(14., FontWeight::NORMAL, 0.6)
                 .px(px(16.))

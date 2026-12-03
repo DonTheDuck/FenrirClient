@@ -661,10 +661,10 @@ impl Source for Registry {
         let index = index()?;
         let p = index
             .project(id)
-            .ok_or_else(|| format!("{id} isn't in Horizon's registry."))?;
+            .ok_or_else(|| format!("{id} isn't in Fenrir's registry."))?;
         project_of(&index, p).ok_or_else(|| {
             format!(
-                "{} is a {} in Horizon's registry: this launcher can't install those yet.",
+                "{} is a {} in Fenrir's registry: this launcher can't install those yet.",
                 p.name,
                 p.kind.name()
             )
@@ -675,7 +675,7 @@ impl Source for Registry {
         let index = index()?;
         let p = index
             .project(&project.id)
-            .ok_or_else(|| format!("{} isn't in Horizon's registry.", project.title))?;
+            .ok_or_else(|| format!("{} isn't in Fenrir's registry.", project.title))?;
         Ok(p.versions
             .iter()
             .map(|v| version_of(&index, p, v))
@@ -703,7 +703,7 @@ impl Source for Registry {
         let index = index()?;
         let p = index
             .project(&project.id)
-            .ok_or_else(|| format!("{} isn't in Horizon's registry.", project.title))?;
+            .ok_or_else(|| format!("{} isn't in Fenrir's registry.", project.title))?;
         let newest = p.versions.first();
         let mut body = p.description.clone();
         if let Some(v) = newest.filter(|v| !v.capabilities.is_empty()) {
@@ -860,7 +860,7 @@ fn install_from(
     let _game = crate::game_shader_api::for_home(home);
     let p = index
         .project(&project.id)
-        .ok_or_else(|| format!("{} isn't in Horizon's registry.", project.title))?;
+        .ok_or_else(|| format!("{} isn't in Fenrir's registry.", project.title))?;
     // Before the version is picked: by the launcher's own line, a pack made only for the
     // game's line would look like one for another game.
     if p.kind == index::Kind::Shader {
@@ -891,7 +891,7 @@ fn fetch_datapack_from(
     let p = index
         .project(&project.id)
         .filter(|p| p.kind == index::Kind::DataPack)
-        .ok_or_else(|| format!("{} isn't a data pack in Horizon's registry.", project.title))?;
+        .ok_or_else(|| format!("{} isn't a data pack in Fenrir's registry.", project.title))?;
     let v = newest(index, p)?;
     let file = &version_of(index, p, v).files[0];
     let path = fetch(file, folder, local, progress)?;
@@ -925,7 +925,7 @@ fn newest<'a>(index: &Index, p: &'a index::Project) -> Result<&'a index::Version
 /// which the installed game doesn't serve.
 pub fn made_for_other_shader_api(api: &str) -> String {
     format!(
-        "Made for shader API {api}: this Horizon serves {}.",
+        "Made for shader API {api}: this Fenrir serves {}.",
         crate::game_shader_api::served().join(", ")
     )
 }
@@ -934,7 +934,7 @@ pub fn made_for_other_shader_api(api: &str) -> String {
 /// (`horizon_shader_api::Manifest::parse`).
 fn other_shader_api(api: &str) -> String {
     format!(
-        "needs shader API {api}; this Horizon serves {}",
+        "needs shader API {api}; this Fenrir serves {}",
         crate::game_shader_api::served().join(", ")
     )
 }

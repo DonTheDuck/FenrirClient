@@ -130,7 +130,7 @@ pub fn check_project(
         .ok_or_else(|| match versions.iter().find_map(|v| v.blocked.clone()) {
             Some(why) => format!("{} can't be downloaded from here: {why}", project.title),
             None => format!(
-                "{} has no Fabric, NeoForge or Forge version Horizon can port.",
+                "{} has no Fabric, NeoForge or Forge version Fenrir can port.",
                 project.title
             ),
         })?;
@@ -245,7 +245,7 @@ impl Job<'_> {
         })?;
         if check.verdict == Verdict::No {
             return Err(format!(
-                "{} doesn't run in Horizon: {}",
+                "{} doesn't run in Fenrir: {}",
                 project.title, check.summary
             ));
         }

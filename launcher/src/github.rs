@@ -142,7 +142,7 @@ pub(crate) fn json_with_mode(
     }
     Err(match from_mirror {
         Some(m) => format!(
-            "{why}, and Horizon's mirror of GitHub couldn't help either ({m}). Try again in a few minutes."
+            "{why}, and Fenrir's mirror of GitHub couldn't help either ({m}). Try again in a few minutes."
         ),
         None => why,
     })

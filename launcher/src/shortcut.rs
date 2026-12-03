@@ -21,9 +21,9 @@ use std::path::{Path, PathBuf};
 pub const DESKTOP_ENV: &str = "HORIZON_LAUNCHER_DESKTOP";
 const MAC_ICON: &[u8] = include_bytes!("../../packaging/icons/horizon.icns");
 /// The key a Linux shortcut names its instance with.
-const INSTANCE_KEY: &str = "X-Horizon-Instance";
+const INSTANCE_KEY: &str = "X-Fenrir-Instance";
 /// And a macOS one, in its Info.plist.
-const MAC_KEY: &str = "<key>HorizonInstance</key>";
+const MAC_KEY: &str = "<key>FenrirInstance</key>";
 
 /// The kinds of shortcut, one per system: all of them can be written and tested anywhere.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -74,7 +74,7 @@ pub fn file_name(name: &str, system: System) -> String {
         .collect();
     let clean = clean.trim().trim_matches('.');
     let clean = if clean.is_empty() { "Instance" } else { clean };
-    format!("{clean} (Horizon).{}", system.extension())
+    format!("{clean} (Fenrir).{}", system.extension())
 }
 
 /// The id as a file name or bundle id part: letters, digits and `-`.
@@ -148,7 +148,7 @@ pub fn mac_app(exe: &Path, id: &str, name: &str) -> Vec<(&'static str, Vec<u8>, 
         xml(id),
     );
     let script = format!(
-        "#!/bin/sh\n# Plays the Horizon instance {}.\nexec {} play --instance {}\n",
+        "#!/bin/sh\n# Plays the Fenrir instance {}.\nexec {} play --instance {}\n",
         name.replace('\n', " "),
         sh_quote(&exe.to_string_lossy()),
         sh_quote(id),
@@ -370,7 +370,7 @@ pub fn make_in(
         }
         System::Windows => {
             let args = windows_args(id);
-            let comment = format!("Play {name} in Horizon");
+            let comment = format!("Play {name} in Fenrir");
             // On Windows the shell writes the shortcut (`write_windows_link`); elsewhere, and in
             // tests for the other systems, it is laid out from the format.
             #[cfg(windows)]
