@@ -49,6 +49,8 @@ pub(in crate::game) struct FenrirState {
     /// The server asked for the crystal optimizer to be off (this connection only).
     opted_out: bool,
     notified: bool,
+    /// The mod menu's open tab (`interface/fenrir_menu.rs`).
+    pub(in crate::game) menu_tab: u8,
 }
 
 /// Whether `m` holds a shield up, as Combat Hitboxes+ reads it: using an item with a shield in

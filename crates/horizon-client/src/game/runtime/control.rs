@@ -1460,6 +1460,7 @@ impl Game<'_> {
             Screen::DebugOptions => "debug-options",
             Screen::Mod => "mod",
             Screen::HudEditor => "hud-editor",
+            Screen::FenrirMenu => "fenrir-menu",
             Screen::Studio => "studio",
             Screen::EmoteWheel => "emote-wheel",
         }

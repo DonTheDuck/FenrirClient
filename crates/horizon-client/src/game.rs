@@ -269,6 +269,8 @@ enum Screen {
     /// Horizon Studio script screen (`studio_screen_open`): canvas draws
     /// itself, takes input through the screen hooks, does not draw chat.
     Studio,
+    /// Fenrir's mod menu, Right Shift (game/interface/fenrir_menu.rs).
+    FenrirMenu,
 }
 impl Screen {
     /// The id native mods see for this screen (`ScreenView.id`, the
@@ -300,6 +302,7 @@ impl Screen {
             Screen::Mod => "mod",
             Screen::HudEditor => "hud_editor",
             Screen::Studio => "studio",
+            Screen::FenrirMenu => "fenrir_menu",
         }
     }
 }
@@ -5103,6 +5106,7 @@ impl Game<'_> {
             Screen::BlockEditor => self.draw_block_editor(&mut batch),
             Screen::DebugOptions => self.draw_debug_options(&mut batch),
             Screen::HudEditor => self.draw_hud_editor(&mut batch),
+            Screen::FenrirMenu => self.draw_fenrir_menu(&mut batch),
             Screen::Studio => {
                 self.draw_screen_phase(
                     &mut batch,
@@ -9723,6 +9727,12 @@ impl Game<'_> {
                         }
                         Screen::HudEditor if button == MouseButton::Left => {
                             self.hud_editor_release()
+                        }
+                        Screen::FenrirMenu
+                            if pressed
+                                && matches!(button, MouseButton::Left | MouseButton::Right) =>
+                        {
+                            self.fenrir_menu_press(button == MouseButton::Right)
                         }
                         Screen::ConfirmLink if pressed && button == MouseButton::Left => {
                             self.confirm_link_click()

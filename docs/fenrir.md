@@ -1,5 +1,9 @@
 # Fenrir's PvP features
 
+**Mod menu:** Right Shift in game opens a grid of tiles in three tabs (PvP, HUD, Visuals): a click
+turns a feature on or off, a right click opens its settings; buttons open the HUD editor and all
+settings (`crates/horizon-client/src/game/interface/fenrir_menu.rs`).
+
 Options → Horizon Settings... → **PvP & HUD...**, first section **Fenrir**. Stored in
 `horizon-extras.txt` (`fenrir*` keys). Code: settings in `crates/horizon-client-render/src/pvp.rs`
 (`Fenrir`), game glue in `crates/horizon-client/src/game/entities/fenrir.rs`.
