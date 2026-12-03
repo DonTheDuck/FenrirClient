@@ -18,12 +18,12 @@ impl Launcher {
             let failed = match (&self.installing, &self.install_error, &self.releases) {
                 (Some(_), _, _) => None,
                 (None, Some((tag, e)), _) => Some((
-                    tr("Couldn't download Horizon.").to_string(),
+                    tr("Couldn't download Fenrir.").to_string(),
                     e.clone(),
                     Some(tag.clone()),
                 )),
                 (None, None, Load::Failed(e)) => Some((
-                    tr("Couldn't get the list of Horizon versions.").to_string(),
+                    tr("Couldn't get the list of Fenrir versions.").to_string(),
                     e.clone(),
                     None,
                 )),
@@ -130,7 +130,7 @@ impl Launcher {
                 &[("version", &version)],
             ),
             Some(true) => trf(
-                "Not prepared. Horizon can download Minecraft {version} from Mojang for your account, or use your own install.",
+                "Not prepared. Fenrir can download Minecraft {version} from Mojang for your account, or use your own install.",
                 &[("version", &version)],
             ),
             Some(false) => trf(
@@ -206,7 +206,7 @@ impl Launcher {
             || {
                 div()
                     .child(if owner {
-                        tr("None needed: Horizon downloads Minecraft from Mojang for your account.")
+                        tr("None needed: Fenrir downloads Minecraft from Mojang for your account.")
                     } else {
                         tr("Not found. Choose the folder where your launcher keeps Minecraft.")
                     })
@@ -416,7 +416,7 @@ impl Launcher {
         });
         if let Some((_, e)) = stable_failed {
             page = page.child(notice(
-                format!("{} {e}", tr("Couldn't download Horizon.")),
+                format!("{} {e}", tr("Couldn't download Fenrir.")),
                 &t,
             ));
         }
@@ -512,7 +512,7 @@ impl Launcher {
             .child(
                 text(theme::HEADING)
                     .text_color(t.ink)
-                    .child(tr("Horizon crashed")),
+                    .child(tr("Fenrir crashed")),
             );
         if !crash.summary.is_empty() {
             body = body.child(div().text_color(t.ink_soft).child(crash.summary));

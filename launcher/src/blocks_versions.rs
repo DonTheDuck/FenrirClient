@@ -250,7 +250,7 @@ impl Launcher {
                                 .child(tr("Support the work below")),
                         )
                         .child(text(theme::UI).text_color(t.muted).child(tr(
-                            "Horizon is built in the open. Sponsors fund the next release.",
+                            "Fenrir is built in the open. Sponsors fund the next release.",
                         ))),
                 )
                 .child(
@@ -296,7 +296,7 @@ impl Launcher {
                 "Imported builds",
                 build_import::is_imported,
                 Some(tr(
-                    "Unsigned: you picked these programs yourself, and Horizon can't \
+                    "Unsigned: you picked these programs yourself, and Fenrir can't \
                     check where they came from. Updates never replace them.",
                 )),
                 &on_disk,

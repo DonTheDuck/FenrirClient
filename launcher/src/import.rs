@@ -102,7 +102,7 @@ pub fn what(file: &Path) -> Result<Dropped, String> {
         // After the build check, which still takes a game build whatever its name.
         Some("hnmod") => {
             return Err(crate::i18n::trf(
-                "{name} is a native mod in the old .hnmod format, which this Horizon no longer loads. Install its current version from the Mods page, or ask its author to republish it as .hmod.",
+                "{name} is a native mod in the old .hnmod format, which this Fenrir no longer loads. Install its current version from the Mods page, or ask its author to republish it as .hmod.",
                 &[("name", &name)],
             ));
         }

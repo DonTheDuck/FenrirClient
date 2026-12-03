@@ -310,7 +310,8 @@ impl Launcher {
         // its wide banner. Tall where the sidebar has the height for it besides the wordmark, its rows
         // (52 high each, under headings of 40) and the links, compact otherwise. After a while on
         // screen a "Hide" beside its label puts it away for good.
-        if self.page != Page::Servers && !self.settings.partner_hidden {
+        // Fenrir: no partner banner (Horizon's sponsor).
+        if false && self.page != Page::Servers && !self.settings.partner_hidden {
             let free = f32::from(window.viewport_size().height)
                 - theme::TOPBAR
                 - 40. * headings as f32
@@ -394,7 +395,7 @@ impl Launcher {
                 .child(
                     shell::text(theme::night::TITLE, shell::c(n.ink))
                         .font_family(theme::DISPLAY_FONT)
-                        .child(tr("Horizon Launcher")),
+                        .child(tr("Fenrir Launcher")),
                 )
         });
         shell::sidebar_plate(&t)

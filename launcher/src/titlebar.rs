@@ -85,7 +85,7 @@ pub fn render(theme: &Theme, window: &Window) -> Option<Div> {
         .child(mark(16., theme))
         .child(
             blocks::pixel(13., FontWeight::MEDIUM)
-                .child(horizon_launcher::i18n::tr("Horizon Launcher")),
+                .child(horizon_launcher::i18n::tr("Fenrir Launcher")),
         );
 
     let mut bar = div()
@@ -464,7 +464,7 @@ mod windows {
             .child(mark(16., theme))
             .child(
                 blocks::pixel(13., FontWeight::MEDIUM)
-                    .child(horizon_launcher::i18n::tr("Horizon Launcher")),
+                    .child(horizon_launcher::i18n::tr("Fenrir Launcher")),
             );
         Some(
             div()

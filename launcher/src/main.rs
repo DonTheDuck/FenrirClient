@@ -652,8 +652,8 @@ fn page_after_startup(page: Page, data_folder_failed: bool) -> Page {
 fn menus() -> Vec<Menu> {
     vec![
         Menu {
-            name: "Horizon Launcher".into(),
-            items: vec![MenuItem::action(tr("Quit Horizon Launcher"), Quit)],
+            name: "Fenrir Launcher".into(),
+            items: vec![MenuItem::action(tr("Quit Fenrir Launcher"), Quit)],
             disabled: false,
         },
         Menu {
