@@ -49,6 +49,18 @@ if ($parts -and (Test-Path $expected)) {
     }
 }
 
+# A build for x86-64-v3 CPUs (CPU.txt) needs AVX2: say so plainly instead of crashing.
+$cpuFile = Join-Path $root "CPU.txt"
+if ((Test-Path $cpuFile) -and (Get-Content $cpuFile -Raw).Trim() -eq "x86-64-v3") {
+    Add-Type -Namespace Fenrir -Name Cpu -MemberDefinition '[DllImport("kernel32.dll")] public static extern bool IsProcessorFeaturePresent(uint feature);'
+    # PF_AVX2_INSTRUCTIONS_AVAILABLE
+    if (-not [Fenrir.Cpu]::IsProcessorFeaturePresent(40)) {
+        Write-Host "This Fenrir build needs a CPU with AVX2 (most CPUs from 2015 on). Ask for the x86-64 build."
+        Read-Host "Press Enter to close"
+        exit 1
+    }
+}
+
 $prepare = Join-Path $root "horizon-prepare.exe"
 $game = Join-Path $root "horizon-client.exe"
 

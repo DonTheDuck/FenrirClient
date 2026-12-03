@@ -4,15 +4,31 @@ name: Fenrir Windows build
 # no Minecraft files: players prepare those from their own copy with Play-Fenrir.ps1.
 on:
   workflow_dispatch:
+    inputs:
+      cpu:
+        description: "CPU level: x86-64-v3 (AVX2, about 2015 on) is faster; x86-64 runs on any 64-bit CPU"
+        type: choice
+        default: x86-64-v3
+        options: [x86-64-v3, x86-64]
+      profile:
+        description: "release: what players get (thin LTO, one codegen unit); fast: a quicker test build"
+        type: choice
+        default: release
+        options: [release, fast]
 permissions:
   contents: read
 jobs:
   windows:
     runs-on: windows-latest
-    timeout-minutes: 120
+    timeout-minutes: 300
     defaults:
       run:
         shell: bash
+    env:
+      # Horizon's own Windows release flags (static C runtime), plus the CPU level chosen above.
+      # Setting RUSTFLAGS replaces .cargo/config.toml's -Zthreads, as Horizon's release builds do.
+      RUSTFLAGS: -C target-feature=+crt-static -C target-cpu=${{ inputs.cpu }}
+      PROFILE: ${{ inputs.profile }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -24,19 +40,19 @@ jobs:
           toolchain: ${{ steps.rust.outputs.version }}
       - uses: Swatinem/rust-cache@v2
         with:
-          shared-key: fenrir-windows
+          shared-key: fenrir-windows-${{ inputs.profile }}-${{ inputs.cpu }}
       - name: Build the game and the resource preparer
-        run: cargo build --profile fast --locked -p horizon-game --bin horizon-client -p horizon-prepare --bin horizon-prepare
+        run: cargo build --profile "$PROFILE" --locked -p horizon-game --bin horizon-client -p horizon-prepare --bin horizon-prepare
       - name: Both programs start
         run: |
-          target/fast/horizon-client.exe --help | grep -q -- '--resources'
-          target/fast/horizon-prepare.exe --help | grep -q -- '--minecraft-dir'
+          target/$PROFILE/horizon-client.exe --help | grep -q -- '--resources'
+          target/$PROFILE/horizon-prepare.exe --help | grep -q -- '--minecraft-dir'
       - name: Package
         run: |
           set -euo pipefail
           out=FenrirClient-windows-x64
           mkdir -p "$out/crates/horizon-prepare/src" "$out/mods/horizon/src/test"
-          cp target/fast/horizon-client.exe target/fast/horizon-prepare.exe "$out/"
+          cp "target/$PROFILE/horizon-client.exe" "target/$PROFILE/horizon-prepare.exe" "$out/"
           cp fenrir/Play-Fenrir.ps1 fenrir/Play-Fenrir.cmd "$out/"
           # horizon-prepare compiles its Java exporters from these sources with the player's JDK, and
           # checks them against research-lock.json; both must sit beside it (its --root).
@@ -48,7 +64,8 @@ jobs:
           cp crates/horizon-prepare/src/exporters.rs "$out/crates/horizon-prepare/src/"
           cp -r mods/horizon/src/test/java "$out/mods/horizon/src/test/"
           cp -r LICENSE LICENSES NOTICE.md PROVENANCE.md THIRD_PARTY_NOTICES.md "$out/"
-          echo "Fenrir Client test build from $GITHUB_SHA" > "$out/BUILD.txt"
+          echo "Fenrir Client $PROFILE build for ${{ inputs.cpu }} CPUs from $GITHUB_SHA" > "$out/BUILD.txt"
+          echo "${{ inputs.cpu }}" > "$out/CPU.txt"
       - uses: actions/upload-artifact@v4
         with:
           name: FenrirClient-windows-x64
