@@ -1,0 +1,3 @@
+# The public keys Fenrir's releases are signed with: one base64 Ed25519 key per line. The launcher builds
+# these in and refuses a download no key here signed. The private key exists only as the
+# FENRIR_RELEASE_SIGNING_KEY secret of DonTheDuck/FenrirClient. Until a key is added, every download fails closed.

@@ -526,7 +526,7 @@ impl Launcher {
             Some(
                 div()
                     .child(tr(
-                        "At start and before you play, content installed from Horizon's registry moves to its newest version for this game. Never inside a modpack. Code mods and updates that would remove blocks or items wait for you.",
+                        "At start and before you play, content installed from Fenrir's registry moves to its newest version for this game. Never inside a modpack. Code mods and updates that would remove blocks or items wait for you.",
                     ))
                     .into_any_element(),
             ),
@@ -659,7 +659,7 @@ impl Launcher {
             .child(self.while_playing_row(n, cx))
             .child(index_row(
                 0,
-                tr("Show the Horizon logo at startup"),
+                tr("Show the Fenrir logo at startup"),
                 note("Shown for a moment while the version list loads."),
                 Some(b.opening.into_any_element()),
                 &t,

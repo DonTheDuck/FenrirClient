@@ -881,7 +881,7 @@ impl Launcher {
         let java = self.mods.java.clone();
         let instance = self
             .selected_instance()
-            .map_or_else(|| "Horizon".to_string(), |i| i.name.clone());
+            .map_or_else(|| "Fenrir".to_string(), |i| i.name.clone());
         let world = self.mods.world.clone().and_then(|path| {
             let (_, name) = self.mods.worlds.iter().find(|(p, _)| *p == path)?;
             Some((path, name.clone()))
@@ -1740,7 +1740,7 @@ impl Launcher {
         let shown = m.shown();
         if shown.is_empty() {
             let line = if !m.results.is_empty() {
-                tr("Nothing found that runs in Horizon. Show everything lists the rest.")
+                tr("Nothing found that runs in Fenrir. Show everything lists the rest.")
             } else if m.searching || !m.searched {
                 tr("Searching…")
             } else if let Some(target) = m.java_for(m.kind) {
@@ -1752,11 +1752,11 @@ impl Launcher {
                     &t,
                 );
             } else if m.source == SourceId::Horizon {
-                tr("Nothing in Horizon's registry matches yet.")
+                tr("Nothing in Fenrir's registry matches yet.")
             } else if m.everything {
                 tr("Nothing found.")
             } else {
-                tr("Nothing found that runs in Horizon. Show everything lists the rest.")
+                tr("Nothing found that runs in Fenrir. Show everything lists the rest.")
             };
             let out = div().flex().flex_col().child(centered(line, &t));
             return self.mods_more(out, cx);

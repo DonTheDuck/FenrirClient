@@ -29,6 +29,8 @@ pub const SIGNATURE: &str = "SHA256SUMS.sig";
 pub const SIGNATURE_V2: &str = "SHA256SUMS.v2.sig";
 
 const KEYS: &str = include_str!("../release-keys.txt");
+/// Fenrir's release keys: its own, never Horizon's.
+const FENRIR_KEYS: &str = include_str!("../fenrir-release-keys.txt");
 const LEGACY: &str = include_str!("../legacy-releases.txt");
 
 /// An Ed25519 public key.
@@ -92,6 +94,7 @@ fn extra_sdk_keys() -> Vec<PublicKey> {
 fn repository_keys<'a>(repository: &str, keys: &'a str) -> &'a str {
     match repository {
         "horizon-rust/horizon" => keys,
+        "DonTheDuck/FenrirClient" => FENRIR_KEYS,
         _ => "",
     }
 }

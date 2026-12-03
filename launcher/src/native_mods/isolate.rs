@@ -43,7 +43,7 @@ impl LeftOut {
     pub fn label(&self) -> String {
         match &self.why {
             Why::OtherVersion => trf(
-                "{name} was left out: made for another Horizon version",
+                "{name} was left out: made for another Fenrir version",
                 &[("name", &self.id)],
             ),
             Why::Clash(other) => trf(

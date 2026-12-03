@@ -36,13 +36,13 @@ pub fn fit(pin: &str, plays: &Plays) -> Fit {
 /// What the player reads about `fit`.
 pub fn describe(fit: &Fit, plays: &Plays) -> String {
     match fit {
-        Fit::Fits => tr("Made for the Horizon you play").to_owned(),
+        Fit::Fits => tr("Made for the Fenrir you play").to_owned(),
         Fit::OtherRevision { pin } => {
             let pin = native_mods::sdk_cache::known_name(pin);
             // A version not known here has no name to give: say only that it differs.
             match native_mods::sdk_cache::name_of(&plays.revision) {
                 None => trf(
-                    "Made for {pin}, not the Horizon you play. Building checks whether it fits your game: it does when nothing it uses changed.",
+                    "Made for {pin}, not the Fenrir you play. Building checks whether it fits your game: it does when nothing it uses changed.",
                     &[("pin", &pin)],
                 ),
                 Some(yours) => trf(

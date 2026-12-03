@@ -203,7 +203,7 @@ impl Launcher {
                 None => (
                     tr(
                         "Allowed: they run with access to your computer. Turn off takes the \
-                        permission back; Horizon asks again before the next build.",
+                        permission back; Fenrir asks again before the next build.",
                     )
                     .to_string(),
                     div().child(match self.storage_counting {
@@ -221,7 +221,7 @@ impl Launcher {
                 Some((mods, instances_)) => (
                     match (mods, instances_) {
                         (0, _) => tr("No native mods are switched on. Turning off only takes \
-                                      the permission back; Horizon asks again before the next \
+                                      the permission back; Fenrir asks again before the next \
                                       build.")
                         .to_string(),
                         (1, _) => tr("This takes the permission back and switches off your \
@@ -288,7 +288,7 @@ impl Launcher {
                 Some(
                     div()
                         .child(tr(
-                            "Not allowed: Horizon asks before it builds the first one.",
+                            "Not allowed: Fenrir asks before it builds the first one.",
                         ))
                         .children(
                             self.storage_revoke_error
