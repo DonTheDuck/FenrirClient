@@ -5,8 +5,11 @@ on:
   workflow_dispatch:
     inputs:
       run_id:
-        description: The run ID of a successful "Fenrir Windows build"
+        description: The run ID of a successful "Fenrir Windows build" or "Fenrir launcher build"
         required: true
+      artifact:
+        description: The artifact to copy
+        default: FenrirClient-windows-x64
 permissions:
   contents: write
   actions: read
@@ -16,18 +19,22 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: FenrirClient-windows-x64
-          path: FenrirClient-windows-x64
+          name: ${{ inputs.artifact }}
+          path: ${{ inputs.artifact }}
           run-id: ${{ inputs.run_id }}
           github-token: ${{ secrets.GITHUB_TOKEN }}
       - name: Zip and attach to the draft release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           RUN_ID: ${{ inputs.run_id }}
+          ARTIFACT: ${{ inputs.artifact }}
         run: |
           set -euo pipefail
-          zip -qr FenrirClient-windows-x64.zip FenrirClient-windows-x64
-          gh release delete test-build --repo "$GITHUB_REPOSITORY" --yes --cleanup-tag 2>/dev/null || true
-          gh release create test-build FenrirClient-windows-x64.zip --repo "$GITHUB_REPOSITORY" \
-            --draft --target "$GITHUB_SHA" --title "Fenrir Client test build" \
+          zip -qr "$ARTIFACT.zip" "$ARTIFACT"
+          # The client keeps the tag test-build; anything else gets test-build-<artifact>.
+          tag=test-build
+          [[ "$ARTIFACT" == FenrirClient-windows-x64 ]] || tag="test-build-$ARTIFACT"
+          gh release delete "$tag" --repo "$GITHUB_REPOSITORY" --yes --cleanup-tag 2>/dev/null || true
+          gh release create "$tag" "$ARTIFACT.zip" --repo "$GITHUB_REPOSITORY" \
+            --draft --target "$GITHUB_SHA" --title "Fenrir test build: $ARTIFACT" \
             --notes "Windows x64 test build from run $RUN_ID. Not for distribution."
