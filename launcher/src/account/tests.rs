@@ -1158,6 +1158,10 @@ fn client_id_is_configuration() {
         Some("00000000-1111-2222-3333-444444444444")
     );
     std::env::remove_var("HORIZON_MSA_CLIENT_ID");
+    // Without the variable, Fenrir's own app.
+    if option_env!("HORIZON_MSA_CLIENT_ID").is_none() {
+        assert_eq!(client_id().as_deref(), Some(FENRIR_CLIENT_ID));
+    }
 }
 
 #[test]

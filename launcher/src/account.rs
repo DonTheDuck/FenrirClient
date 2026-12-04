@@ -10,8 +10,9 @@
 //! Minecraft: Java Edition, as other launchers do, and the game plays as the selected account.
 //! The game binary itself, its harnesses and the servers don't go through the launcher's gate.
 //!
-//! The Azure app (client ID) is Horizon's own and is configuration: `HORIZON_MSA_CLIENT_ID` at
-//! build time, or at run time to override it. Without one, sign-in says it is not configured.
+//! The Azure app (client ID) is Fenrir's own, approved by Mojang ([`FENRIR_CLIENT_ID`]);
+//! `HORIZON_MSA_CLIENT_ID` at build time or at run time overrides it, and an empty one turns
+//! sign-in off.
 pub mod session;
 
 use serde_json::{json, Value};
@@ -39,12 +40,16 @@ const RENEW_BEFORE: u64 = 3600;
 
 /// The configured Azure app, if any: the run-time variable wins over the build-time one, and an
 /// empty value means none.
+/// Fenrir Client's Azure app, approved for the Minecraft services. It is no secret: every copy
+/// of the launcher carries it.
+pub const FENRIR_CLIENT_ID: &str = "10148641-f63c-4771-95f8-d0df63ea448f";
+
 pub fn client_id() -> Option<String> {
-    std::env::var("HORIZON_MSA_CLIENT_ID")
+    let id = std::env::var("HORIZON_MSA_CLIENT_ID")
         .ok()
         .or_else(|| option_env!("HORIZON_MSA_CLIENT_ID").map(str::to_owned))
-        .map(|id| id.trim().to_owned())
-        .filter(|id| !id.is_empty())
+        .unwrap_or_else(|| FENRIR_CLIENT_ID.to_owned());
+    Some(id.trim().to_owned()).filter(|id| !id.is_empty())
 }
 
 /// Where the requests go: the real services, or a mock in tests.
