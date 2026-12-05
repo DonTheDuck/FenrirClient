@@ -1,0 +1,259 @@
+name: Fenrir release
+# Builds, signs and publishes a Fenrir release from `base`, all on GitHub's hosted runners (docs/fenrir-release.md):
+#
+# - `wasm-std` (Ubuntu) and `game` (Windows): the game folder the launcher installs, horizon-windows-x64.zip, made as
+#   Horizon's releases make theirs (xtask package, Microsoft's DXC, the exporters Fenrir ships in fenrir/exporters).
+# - `launcher` (Windows): horizon-launcher-windows-x64.zip (what installed launchers update from) and the setup
+#   download, fenrir-launcher-setup-x64.exe.
+# - `sign` (Ubuntu): the only job with RELEASE_SIGNING_KEY. It checks out nothing but tools/ci/sign_release.sh, which
+#   runs only the runner's sha256sum and OpenSSL: SHA256SUMS and SHA256SUMS.sig for each of the two releases.
+# - `publish` (Ubuntu): checks both signatures with horizon-release-sign against the keys built into the launcher
+#   (crates/horizon-release-sign/fenrir-release-keys.txt), as launchers will, and only then publishes the game release
+#   v<version> and the launcher release launcher@<launcher version>.
+#
+# Run it by hand: Actions tab, "Fenrir release", Run workflow, with the game version (e.g. 2026.12.04) and the
+# launcher version (e.g. 1.0.0). Launchers only read releases while the repository is public.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: The game version; the release is tagged v<version> (e.g. 2026.12.04)
+        required: true
+      launcher_version:
+        description: The launcher version; its release is tagged launcher@<version> (e.g. 1.0.0)
+        required: true
+      cpu:
+        description: "CPU level the game is built for: x86-64-v3 (AVX2, about 2015 on) or x86-64 (any)"
+        type: choice
+        default: x86-64-v3
+        options: [x86-64-v3, x86-64]
+permissions:
+  contents: read
+concurrency:
+  group: fenrir-release
+  cancel-in-progress: false
+env:
+  GAME_TAG: v${{ inputs.version }}
+  LAUNCHER_TAG: launcher@${{ inputs.launcher_version }}
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Versions are versions, and not released yet
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+          LAUNCHER_VERSION: ${{ inputs.launcher_version }}
+        run: |
+          set -euo pipefail
+          [[ "$VERSION" =~ ^[0-9]+(\.[0-9]+)*$ ]] || { echo "::error::version $VERSION: digits and dots only"; exit 1; }
+          [[ "$LAUNCHER_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::launcher version $LAUNCHER_VERSION: X.Y.Z"; exit 1; }
+          for tag in "$GAME_TAG" "$LAUNCHER_TAG"; do
+            if gh release view "$tag" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+              echo "::error::$tag is released already"; exit 1
+            fi
+          done
+
+  wasm-std:
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - id: rust
+        run: echo "version=$(cat tools/ci/rust-version)" >> "$GITHUB_OUTPUT"
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ steps.rust.outputs.version }}
+          components: rust-src
+          targets: wasm32-unknown-unknown
+      - name: Build the shared wasm standard library
+        run: |
+          mkdir -p wasm-std
+          cargo run --locked -p cargo-horizon-mod -- wasm-std wasm-std/horizon-wasm-std.wasm
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wasm-std
+          path: wasm-std/horizon-wasm-std.wasm
+          if-no-files-found: error
+          retention-days: 3
+
+  game:
+    needs: wasm-std
+    runs-on: windows-latest
+    timeout-minutes: 300
+    defaults:
+      run:
+        shell: bash
+    env:
+      RUSTFLAGS: -C target-feature=+crt-static -C target-cpu=${{ inputs.cpu }}
+      HORIZON_VERSION: ${{ inputs.version }}
+      BIN: target/release
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - id: rust
+        run: echo "version=$(cat tools/ci/rust-version)" >> "$GITHUB_OUTPUT"
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ steps.rust.outputs.version }}
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: fenrir-release-${{ inputs.cpu }}
+      - name: Build Fenrir's game, horizon-ctl, horizon-prepare and horizon-server
+        # horizon-game is horizon-client's own game, without Horizon's online parts (horizon-official).
+        run: >-
+          cargo build --release --locked -p horizon-game --bin horizon-client -p horizon-client-lib --bin horizon-ctl
+          -p horizon-prepare --bin horizon-prepare -p horizon-server --bin horizon-server
+      - uses: actions/download-artifact@v4
+        with:
+          name: wasm-std
+          path: wasm-std
+      - name: The programs the game folder takes
+        run: |
+          set -euo pipefail
+          cp wasm-std/horizon-wasm-std.wasm "$BIN/horizon-wasm-std.wasm"
+          for binary in horizon-client horizon-ctl horizon-prepare horizon-server; do
+            test -f "$BIN/$binary.exe" || { echo "::error::$BIN/$binary.exe is missing"; exit 1; }
+          done
+          "$BIN/horizon-client.exe" --help | grep -q -- '--resources'
+          "$BIN/horizon-prepare.exe" --help | grep -q -- '--minecraft-dir'
+          out=$("$BIN/horizon-prepare.exe" --version | tr -d '\r')
+          [[ "$out" == "horizon-prepare $HORIZON_VERSION" ]] || { echo "::error::expected horizon-prepare $HORIZON_VERSION, got $out"; exit 1; }
+      - name: Package
+        run: |
+          set -euo pipefail
+          # The exporters Fenrir ships (only Horizon's own classes, compiled against the pinned jars), where
+          # xtask package looks for them.
+          rm -rf exporters && cp -r fenrir/exporters exporters
+          cargo run --locked -p xtask -- package "$BIN/horizon-client.exe" dist/horizon-windows-x64
+          python tools/ci/fetch_dxc.py dist/horizon-windows-x64
+          cp fenrir/README.md dist/horizon-windows-x64/FENRIR.md
+          cd dist && 7z a -tzip horizon-windows-x64.zip horizon-windows-x64 > /dev/null && ls -l horizon-windows-x64.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: game
+          path: dist/horizon-windows-x64.zip
+          if-no-files-found: error
+          retention-days: 7
+
+  launcher:
+    needs: check
+    runs-on: windows-latest
+    timeout-minutes: 120
+    defaults:
+      run:
+        shell: bash
+        working-directory: launcher
+    env:
+      RUSTFLAGS: -C target-feature=+crt-static
+      HORIZON_LAUNCHER_TAG: launcher@${{ inputs.launcher_version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: launcher
+          shared-key: fenrir-launcher-windows
+      - name: The launcher's version is the release's
+        run: |
+          set -euo pipefail
+          sed -i "0,/^version = \".*\"/s//version = \"${{ inputs.launcher_version }}\"/" Cargo.toml
+          grep -m1 '^version' Cargo.toml
+      - run: cargo build --release
+      - name: Package
+        run: |
+          set -euo pipefail
+          target/release/horizon-launcher.exe --version
+          mkdir -p ../out
+          (cd target/release && 7z a -tzip ../../../out/horizon-launcher-windows-x64.zip horizon-launcher.exe > /dev/null)
+          cp target/release/horizon-launcher.exe ../out/fenrir-launcher-setup-x64.exe
+          ls -l ../out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: launcher
+          path: out/
+          if-no-files-found: error
+          retention-days: 7
+
+  sign:
+    needs: [game, launcher]
+    runs-on: ubuntu-latest
+    steps:
+      # Only the signing script: nothing this job runs comes from what was built.
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: tools/ci/sign_release.sh
+          sparse-checkout-cone-mode: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: game
+          path: game
+      - uses: actions/download-artifact@v4
+        with:
+          name: launcher
+          path: launcher
+      - name: Sign both releases
+        env:
+          RELEASE_SIGNING_KEY: ${{ secrets.RELEASE_SIGNING_KEY }}
+        run: |
+          set -euo pipefail
+          [[ -n "$RELEASE_SIGNING_KEY" ]] || { echo "::error::the RELEASE_SIGNING_KEY secret is not set"; exit 1; }
+          bash tools/ci/sign_release.sh "$GAME_TAG" game/horizon-windows-x64.zip
+          bash tools/ci/sign_release.sh "$LAUNCHER_TAG" launcher/horizon-launcher-windows-x64.zip launcher/fenrir-launcher-setup-x64.exe
+      - uses: actions/upload-artifact@v4
+        with:
+          name: signatures
+          path: |
+            game/SHA256SUMS
+            game/SHA256SUMS.sig
+            launcher/SHA256SUMS
+            launcher/SHA256SUMS.sig
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    needs: sign
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/download-artifact@v4
+        with:
+          name: game
+          path: game
+      - uses: actions/download-artifact@v4
+        with:
+          name: launcher
+          path: launcher
+      - uses: actions/download-artifact@v4
+        with:
+          name: signatures
+          path: .
+      - name: Checked as launchers check them
+        run: |
+          set -euo pipefail
+          cargo run --locked --quiet -p horizon-release-sign -- verify --repository "$GITHUB_REPOSITORY" --tag "$GAME_TAG" game
+          cargo run --locked --quiet -p horizon-release-sign -- verify --repository "$GITHUB_REPOSITORY" --tag "$LAUNCHER_TAG" launcher
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release create "$LAUNCHER_TAG" launcher/horizon-launcher-windows-x64.zip launcher/fenrir-launcher-setup-x64.exe \
+            launcher/SHA256SUMS launcher/SHA256SUMS.sig --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "Fenrir Launcher ${{ inputs.launcher_version }}" --latest=false \
+            --notes "Fenrir Launcher ${{ inputs.launcher_version }} for Windows x64. New players: download fenrir-launcher-setup-x64.exe and run it."
+          gh release create "$GAME_TAG" game/horizon-windows-x64.zip game/SHA256SUMS game/SHA256SUMS.sig \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Fenrir Client ${{ inputs.version }}" --latest \
+            --notes "Fenrir Client ${{ inputs.version }} (built for ${{ inputs.cpu }} CPUs). Install and play through the Fenrir Launcher."
