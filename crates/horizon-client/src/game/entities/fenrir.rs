@@ -53,6 +53,8 @@ pub(in crate::game) struct FenrirState {
     pub(in crate::game) menu_tab: u8,
     /// Settings or the HUD editor were opened from the mod menu: closing them goes back to it.
     pub(in crate::game) back_to_menu: bool,
+    /// The mod menu's motion and what it last drew (`interface/fenrir_menu.rs`).
+    pub(in crate::game) menu: super::fenrir_menu::MenuUi,
     /// Ping Equalizer's last public announcement (`game/network/ping_equalizer.rs`).
     pub(in crate::game) pe_last_message: String,
     /// Players a server says play Fenrir (`fenrir:users`), by UUID (`fenrir_extras.rs`).
