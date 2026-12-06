@@ -824,6 +824,11 @@ pub struct Fenrir {
     pub stream_safe: bool,
     /// Fenrir's FPS-first settings were applied once ([`apply_fps_defaults`]).
     pub fps_tuned: bool,
+    /// Servers of older releases (1.20.2 to 26.2) can be joined, their packets translated, as
+    /// ViaFabricPlus does.
+    pub older_servers: bool,
+    /// Ravenclaw's Ping Equalizer: its `/pingequalizer` (`/pe`) commands work.
+    pub ping_equalizer: bool,
 }
 impl Default for Fenrir {
     fn default() -> Self {
@@ -845,6 +850,8 @@ impl Default for Fenrir {
             hide_stuck_arrows: false,
             stream_safe: false,
             fps_tuned: false,
+            older_servers: true,
+            ping_equalizer: true,
         }
     }
 }
@@ -871,6 +878,15 @@ pub static STREAM_SAFE_MESHES: std::sync::atomic::AtomicBool =
     std::sync::atomic::AtomicBool::new(false);
 pub fn stream_safe_meshes() -> bool {
     STREAM_SAFE_MESHES.load(std::sync::atomic::Ordering::Relaxed)
+}
+/// Older servers as the network thread reads it (`Fenrir::older_servers`; [`publish_net`]).
+static OLDER_SERVERS: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(true);
+pub fn older_servers() -> bool {
+    OLDER_SERVERS.load(std::sync::atomic::Ordering::Relaxed)
+}
+/// The settings the network thread reads, from these settings: on load and on every change.
+pub fn publish_net(f: &Fenrir) {
+    OLDER_SERVERS.store(f.older_servers, std::sync::atomic::Ordering::Relaxed);
 }
 pub const CRYSTAL_LINGER: (u8, u8) = (0, 200);
 pub const CRYSTAL_CONFIRM: (u8, u8) = (0, 30);
@@ -1049,6 +1065,8 @@ impl Pvp {
             "fenrirHideStuckArrows" => f_set(&mut self.fenrir.hide_stuck_arrows, value),
             "fenrirStreamSafe" => f_set(&mut self.fenrir.stream_safe, value),
             "fenrirFpsTuned" => f_set(&mut self.fenrir.fps_tuned, value),
+            "fenrirOlderServers" => f_set(&mut self.fenrir.older_servers, value),
+            "fenrirPingEqualizer" => f_set(&mut self.fenrir.ping_equalizer, value),
             "viewTime" => {
                 t.time = match value {
                     "off" => None,
@@ -1205,6 +1223,11 @@ impl Pvp {
             f.hide_stuck_arrows,
             f.stream_safe,
             f.fps_tuned,
+        );
+        let _ = write!(
+            out,
+            "fenrirOlderServers:{}\nfenrirPingEqualizer:{}\n",
+            f.older_servers, f.ping_equalizer,
         );
     }
 }
@@ -1381,6 +1404,10 @@ opts! {
         "No arrows or bee stingers stuck in players.";
     FenrirStreamSafe, "fenrir_stream_safe", "Stream safe",
         "For streaming: coordinates on screen are shifted by a secret offset (the position inside a chunk stays true), and block textures stop turning and plants stop shifting by position, so viewers can't work out where your base is.";
+    FenrirOlderServers, "fenrir_older_servers", "Older servers",
+        "Join servers of older releases too (1.20.2 to 26.2), their packets translated as ViaFabricPlus does. The version is found from the server's status.";
+    FenrirPingEqualizer, "fenrir_ping_equalizer", "Ping Equalizer",
+        "Ravenclaw's Ping Equalizer: /pe add <ms> adds delay, /pe total <ms> holds your ping at a target, /pe off, /pe status. Each change is announced in chat, and servers can turn it off.";
     CombatRules, "combat_rules", "1.8 combat in worlds you host",
         "Single player and the worlds you open to LAN fight by 1.8.9's rules: no attack cooldown or sweep, 1.8 weapon damage, Strength, Sharpness and critical hits. Servers you join keep their own rules.";
 }
@@ -1406,6 +1433,8 @@ pub fn rows() -> Vec<Result<Opt, &'static str>> {
             FenrirHitboxWeaponsOnly,
             FenrirHideStuckArrows,
             FenrirStreamSafe,
+            FenrirOlderServers,
+            FenrirPingEqualizer,
         ]
         .map(Ok),
     );
@@ -1517,7 +1546,9 @@ impl Opt {
             | FenrirLegacyTilt
             | FenrirHitboxes
             | FenrirHideStuckArrows
-            | FenrirStreamSafe => None,
+            | FenrirStreamSafe
+            | FenrirOlderServers
+            | FenrirPingEqualizer => None,
             FenrirCrystalLinger | FenrirCrystalLingerFrom | FenrirCrystalConfirm => {
                 Some(FenrirCrystalOptimizer)
             }
@@ -1580,6 +1611,8 @@ impl Opt {
             Opt::FenrirHitboxWeaponsOnly => p.fenrir.hitbox_weapons_only,
             Opt::FenrirHideStuckArrows => p.fenrir.hide_stuck_arrows,
             Opt::FenrirStreamSafe => p.fenrir.stream_safe,
+            Opt::FenrirOlderServers => p.fenrir.older_servers,
+            Opt::FenrirPingEqualizer => p.fenrir.ping_equalizer,
             _ => return None,
         })
     }
@@ -1654,6 +1687,76 @@ impl Opt {
                 .map_or_else(world_label, ViewWeather::label),
             _ => return None,
         })
+    }
+    /// A number this option holds, for a slider: its value, lowest, highest and step.
+    pub fn number(self, p: &Pvp) -> Option<(u8, (u8, u8), u8)> {
+        let (c, o, h, u, t, f) = (
+            &p.crosshair,
+            &p.outline,
+            &p.hit,
+            &p.hud,
+            &p.tweaks,
+            &p.fenrir,
+        );
+        Some(match self {
+            Opt::CrosshairSize => (c.size, SIZES, 1),
+            Opt::CrosshairGap => (c.gap, GAPS, 1),
+            Opt::CrosshairThickness => (c.thickness, THICKNESSES, 1),
+            Opt::OutlineOpacity => (o.opacity, OPACITIES, 1),
+            Opt::OutlineThickness => (o.thickness, OUTLINE_THICKNESSES, 1),
+            Opt::HitOpacity => (h.opacity, HIT_OPACITIES, 1),
+            Opt::HudOpacity => (u.opacity, HUD_OPACITIES, 1),
+            Opt::FireLower => (t.fire_lower, FIRE_LOWER, 1),
+            Opt::ShieldSize => (t.shield_size, SHIELD_SIZES, 1),
+            Opt::TotemSize => (t.totem_size, TOTEM_SIZES, 1),
+            Opt::FenrirCrystalLinger => (f.crystal_linger, CRYSTAL_LINGER, 1),
+            Opt::FenrirCrystalConfirm => (f.crystal_confirm, CRYSTAL_CONFIRM, 1),
+            Opt::FenrirHitboxRange => (f.hitbox_range, HITBOX_RANGES, 8),
+            _ => return None,
+        })
+    }
+    /// A number option's place on its slider (0..1) and its stops, or None for any other.
+    pub fn fraction(self, p: &Pvp) -> Option<(f32, u32)> {
+        let (v, (lo, hi), by) = self.number(p)?;
+        let span = f32::from(hi - lo).max(1.0);
+        let stops = u32::from((hi - lo) / by.max(1)).max(1);
+        Some((
+            (f32::from(v.clamp(lo, hi) - lo) / span).clamp(0.0, 1.0),
+            stops,
+        ))
+    }
+    /// A number option's slider moved to `position` (0..1): the nearest value on its steps.
+    pub fn set_fraction(self, p: &mut Pvp, position: f32) {
+        let Some((_, (lo, hi), by)) = self.number(p) else {
+            return;
+        };
+        let stops = f32::from((hi - lo) / by.max(1)).max(1.0);
+        let step = (position.clamp(0.0, 1.0) * stops).round() as u8;
+        let v = lo.saturating_add(step.saturating_mul(by)).min(hi);
+        let (c, o, h, u, t, f) = (
+            &mut p.crosshair,
+            &mut p.outline,
+            &mut p.hit,
+            &mut p.hud,
+            &mut p.tweaks,
+            &mut p.fenrir,
+        );
+        match self {
+            Opt::CrosshairSize => c.size = v,
+            Opt::CrosshairGap => c.gap = v,
+            Opt::CrosshairThickness => c.thickness = v,
+            Opt::OutlineOpacity => o.opacity = v,
+            Opt::OutlineThickness => o.thickness = v,
+            Opt::HitOpacity => h.opacity = v,
+            Opt::HudOpacity => u.opacity = v,
+            Opt::FireLower => t.fire_lower = v,
+            Opt::ShieldSize => t.shield_size = v,
+            Opt::TotemSize => t.totem_size = v,
+            Opt::FenrirCrystalLinger => f.crystal_linger = v,
+            Opt::FenrirCrystalConfirm => f.crystal_confirm = v,
+            Opt::FenrirHitboxRange => f.hitbox_range = v,
+            _ => {}
+        }
     }
     /// A click; `back` (right button, wheel up) goes the other way.
     pub fn cycle(self, p: &mut Pvp, back: bool) {
@@ -1787,6 +1890,8 @@ impl Opt {
             }
             Opt::FenrirHideStuckArrows => p.fenrir.hide_stuck_arrows = !p.fenrir.hide_stuck_arrows,
             Opt::FenrirStreamSafe => p.fenrir.stream_safe = !p.fenrir.stream_safe,
+            Opt::FenrirOlderServers => p.fenrir.older_servers = !p.fenrir.older_servers,
+            Opt::FenrirPingEqualizer => p.fenrir.ping_equalizer = !p.fenrir.ping_equalizer,
             Opt::ViewWeather => {
                 let all: Vec<_> = std::iter::once(None)
                     .chain(ViewWeather::ALL.map(Some))

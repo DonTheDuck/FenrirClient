@@ -13,6 +13,7 @@ use known_packs::{fill_known_entries, select_known_packs};
 #[cfg(test)]
 #[path = "net/mod_packet_tests.rs"]
 mod mod_packet_tests;
+pub mod ping_equalizer;
 pub(crate) mod queued_writer;
 use horizon_protocol::{
     PROTOCOL_VERSION,
@@ -904,10 +905,12 @@ fn connect_tcp(
     Ok((c, host, port))
 }
 
-/// Whether joining servers of older releases is on (roadmap `older-servers`): off by default while the
-/// adapter is incomplete; `HORIZON_OLDER_SERVERS=1` turns it on.
+/// Whether joining servers of older releases is on (roadmap `older-servers`): Fenrir's "Older servers"
+/// setting, or `HORIZON_OLDER_SERVERS=1`.
 pub fn older_servers_enabled() -> bool {
-    std::env::var_os("HORIZON_OLDER_SERVERS").is_some_and(|v| v == "1")
+    // Fenrir: on unless turned off in the mod menu (`pvp::OLDER_SERVERS`), as ViaFabricPlus is.
+    horizon_client_render::pvp::older_servers()
+        || std::env::var_os("HORIZON_OLDER_SERVERS").is_some_and(|v| v == "1")
 }
 
 /// The older release a server speaks, by its status ping, when Horizon can translate it; `None` for the
@@ -1163,6 +1166,97 @@ fn run(
     )
 }
 
+/// What waits on Ping Equalizer's line on the way in.
+enum Delayed {
+    Event(Event),
+    /// An answer this thread gives at once without the equalizer (a keepalive's).
+    Reply(Vec<u8>),
+    /// Everything before it was handed over.
+    Flushed(std::sync::mpsc::Sender<()>),
+}
+
+/// Ping Equalizer's half on the way in: the play packets of one connection hand over to the game
+/// in order, each once its time comes, from a thread of its own, so the connection is still read
+/// (and the time each packet came in still true) while they wait.
+struct DelayLine {
+    queue: std::sync::mpsc::SyncSender<(std::time::Instant, Delayed)>,
+    waiting: Arc<AtomicU32>,
+    failed: Arc<Mutex<Option<Reason>>>,
+}
+impl DelayLine {
+    fn start(
+        send: &ingress::Producer<Event>,
+        writer: &Arc<Mutex<Option<QueuedWriter>>>,
+        lang: &Language,
+    ) -> Self {
+        let (queue, items) = std::sync::mpsc::sync_channel::<(std::time::Instant, Delayed)>(4096);
+        let waiting = Arc::new(AtomicU32::new(0));
+        let failed = Arc::new(Mutex::new(None));
+        let (send, writer, lang) = (send.clone(), writer.clone(), lang.clone());
+        let (left, failure) = (waiting.clone(), failed.clone());
+        let spawned = std::thread::Builder::new()
+            .name("horizon-net-delay".into())
+            .spawn(move || {
+                for (due, item) in items {
+                    let wait = due.saturating_duration_since(std::time::Instant::now());
+                    if !wait.is_zero() {
+                        std::thread::sleep(wait);
+                    }
+                    match item {
+                        Delayed::Event(event) => {
+                            if let Err(reason) = deliver(&send, &lang, event) {
+                                *failure.lock().unwrap() = Some(reason);
+                                left.store(0, Ordering::Release);
+                                return;
+                            }
+                        }
+                        Delayed::Reply(body) => {
+                            if let Some(w) = writer.lock().unwrap().as_mut() {
+                                let _ = w.send(&body);
+                            }
+                        }
+                        Delayed::Flushed(done) => {
+                            let _ = done.send(());
+                        }
+                    }
+                    left.fetch_sub(1, Ordering::AcqRel);
+                }
+            });
+        if let Err(error) = spawned {
+            *failed.lock().unwrap() = Some(Reason::plain(format!(
+                "cannot start the ping equalizer: {error}"
+            )));
+        }
+        Self {
+            queue,
+            waiting,
+            failed,
+        }
+    }
+    fn push(&self, due: std::time::Instant, item: Delayed) {
+        self.waiting.fetch_add(1, Ordering::AcqRel);
+        if self.queue.send((due, item)).is_err() {
+            self.waiting.fetch_sub(1, Ordering::AcqRel);
+        }
+    }
+    /// Whether packets still wait.
+    fn busy(&self) -> bool {
+        self.waiting.load(Ordering::Acquire) > 0
+    }
+    /// Waits until everything pushed so far is handed over.
+    fn flush(&self) {
+        if !self.busy() {
+            return;
+        }
+        let (done, flushed) = std::sync::mpsc::channel();
+        self.push(std::time::Instant::now(), Delayed::Flushed(done));
+        let _ = flushed.recv();
+    }
+    fn failure(&self) -> Option<Reason> {
+        self.failed.lock().unwrap().take()
+    }
+}
+
 fn receive_play(
     reader: &mut ConnReader,
     shared_writer: &Arc<Mutex<Option<QueuedWriter>>>,
@@ -1175,10 +1269,16 @@ fn receive_play(
     recorder: &RecorderSlot,
     payloads: &Arc<crate::raw_payloads::Transport>,
 ) -> Result<Reason, Reason> {
+    // Ping Equalizer's half on the way in (`ping_equalizer`), started when first needed.
+    let mut line: Option<DelayLine> = None;
     loop {
+        if let Some(reason) = line.as_ref().and_then(DelayLine::failure) {
+            return Err(reason);
+        }
         let (id, payload) = reader
             .recv()
             .map_err(|e| Reason::plain(connection_lost(e, lang)))?;
+        let read_at = std::time::Instant::now();
         let packet = match play::Clientbound::decode_with_payload_codecs(
             id,
             &payload,
@@ -1204,16 +1304,53 @@ fn receive_play(
         {
             rec.received(&packet, id, &payload);
         }
+        if let play::Clientbound::PongResponse(p) = &packet {
+            ping_equalizer::pong_arrived(p.time);
+        }
+        let delay = ping_equalizer::inbound_delay();
+        if line.is_none() && !delay.is_zero() {
+            line = Some(DelayLine::start(send, shared_writer, lang));
+        }
+        // What waits: everything while the line still holds older packets.
+        let held = line
+            .as_ref()
+            .filter(|l| !delay.is_zero() || l.busy())
+            .map(|l| (l, read_at + delay));
         let reply = |p: play::Serverbound| {
-            if let Some(w) = shared_writer.lock().unwrap().as_mut() {
+            if let Some((l, due)) = held {
+                l.push(due, Delayed::Reply(p.encode()));
+            } else if let Some(w) = shared_writer.lock().unwrap().as_mut() {
                 let _ = w.send(&p.encode());
             }
         };
+        let emit = |event: Event| match held {
+            Some((l, due)) => {
+                l.push(due, Delayed::Event(event));
+                Ok(())
+            }
+            None => deliver(send, lang, event),
+        };
+        // A change of phase or the end goes after everything that waits.
+        if matches!(
+            packet,
+            play::Clientbound::StartConfiguration(_)
+                | play::Clientbound::Transfer(_)
+                | play::Clientbound::Disconnect(_)
+        ) && let Some(l) = &line
+        {
+            l.flush();
+        }
         match packet {
             play::Clientbound::KeepAlive(k) => reply(play::Serverbound::KeepAlive(k)),
             play::Clientbound::BundleDelimiter(_) => {}
+            play::Clientbound::ResourcePackPush(p) if held.is_some() => {
+                emit(Event::PackPush(p))?;
+            }
             play::Clientbound::ResourcePackPush(p) => {
                 let _ = send.send(Event::PackPush(p));
+            }
+            play::Clientbound::ResourcePackPop(p) if held.is_some() => {
+                emit(Event::PackPop(p.id))?;
             }
             play::Clientbound::ResourcePackPop(p) => {
                 let _ = send.send(Event::PackPop(p.id));
@@ -1300,14 +1437,12 @@ fn receive_play(
                     payload,
                     send,
                 )? {
-                    deliver(
-                        send,
-                        lang,
-                        Event::Packet(Box::new(play::Clientbound::CustomPayload(payload))),
-                    )?;
+                    emit(Event::Packet(Box::new(play::Clientbound::CustomPayload(
+                        payload,
+                    ))))?;
                 }
             }
-            other => deliver(send, lang, Event::Packet(Box::new(other)))?,
+            other => emit(Event::Packet(Box::new(other)))?,
         }
     }
 }

@@ -156,10 +156,15 @@ fn steps(page: usize, r: usize) -> bool {
 
 fn item_row(item: Item, s: &Settings) -> Row<ExtraRow> {
     let e = &s.extras;
-    let value = match (item.key_name(), item.switch(e)) {
-        (Some(key), _) => Value::Binding(Binding::key(key, item.value(e))),
-        (None, Some(on)) => Value::Switch(on),
-        (None, None) => Value::Choice(item.value(e)),
+    let value = match (item.key_name(), item.switch(e), item.fraction(e)) {
+        (Some(key), _, _) => Value::Binding(Binding::key(key, item.value(e))),
+        (None, Some(on), _) => Value::Switch(on),
+        (None, None, Some((position, stops))) => Value::Slider {
+            position,
+            steps: Some(stops),
+            text: item.value(e),
+        },
+        (None, None, None) => Value::Choice(item.value(e)),
     };
     // A setting of a switch that is off does nothing, so it is greyed out.
     let live = item
@@ -256,9 +261,13 @@ impl Screen for ExtrasScreen {
             }
         }
     }
-    fn slide(&mut self, _s: &mut Settings, row: ExtraRow, position: f32) {
-        if let ExtraRow::Added(page, r) = row {
-            act(page, r, Act::Slide(position));
+    fn slide(&mut self, s: &mut Settings, row: ExtraRow, position: f32) {
+        match row {
+            ExtraRow::Added(page, r) => {
+                act(page, r, Act::Slide(position));
+            }
+            ExtraRow::Item(item) => item.set_fraction(&mut s.extras, position),
+            _ => {}
         }
     }
     /// With the wheel extra on, the wheel over an item changes it, without a click; the mod's rows

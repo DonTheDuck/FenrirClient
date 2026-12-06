@@ -179,6 +179,7 @@ impl Game<'_> {
         self.streaming.cutout_leaves = self.settings.cutout_leaves;
         self.streaming.opaque_ice = self.settings.horizon.opaque_ice;
         self.streaming.leaf_culling = leaf_culling;
+        horizon_client::pvp::publish_net(&self.settings.extras.pvp.fenrir);
         // Fenrir's stream safe changes block models' variants and plants' offsets.
         let stream_safe = self.settings.extras.pvp.fenrir.stream_safe;
         let reload = reload

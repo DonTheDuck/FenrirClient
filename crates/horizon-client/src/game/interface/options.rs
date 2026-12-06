@@ -406,6 +406,10 @@ impl Game<'_> {
                 Event::Close if self.ui.options.resource_error.is_some() => {}
                 Event::Close => {
                     self.settings.save(&Self::options_path());
+                    if !self.options_from_title && self.back_to_fenrir_menu() {
+                        self.dragging = false;
+                        continue;
+                    }
                     let to_game = self.options_from_title;
                     let back = if let Some(screen) = self.panel.recipes_settings_return.take() {
                         screen

@@ -29,6 +29,8 @@ const FENRIR: &[Tile] = &[
     Tile::Opt(Opt::FenrirHitboxes),
     Tile::Opt(Opt::FenrirHideStuckArrows),
     Tile::Opt(Opt::FenrirStreamSafe),
+    Tile::Opt(Opt::FenrirPingEqualizer),
+    Tile::Opt(Opt::FenrirOlderServers),
 ];
 const HUD: &[Tile] = &[
     Tile::Opt(Opt::HudFps),
@@ -184,6 +186,16 @@ impl Game<'_> {
         self.keys.clear();
         self.screen = Screen::FenrirMenu;
         self.capture(false);
+    }
+    /// Settings or the HUD editor opened from the menu closed: back to the menu, over the game.
+    /// False when they weren't opened from it (or the world is gone).
+    pub(super) fn back_to_fenrir_menu(&mut self) -> bool {
+        if !std::mem::take(&mut self.fenrir.back_to_menu) || self.player.is_none() {
+            return false;
+        }
+        self.set_screen(Screen::FenrirMenu);
+        self.capture(false);
+        true
     }
     pub(super) fn close_fenrir_menu(&mut self) {
         self.settings.save(&Self::options_path());
@@ -350,8 +362,14 @@ impl Game<'_> {
                 self.audio.play_button_click();
                 self.settings.save(&Self::options_path());
                 match i {
-                    0 => self.open_hud_editor(false),
-                    1 => self.open_options_at(false, horizon_client::options_ui::Page::Pvp),
+                    0 => {
+                        self.open_hud_editor(false);
+                        self.fenrir.back_to_menu = self.screen == Screen::HudEditor;
+                    }
+                    1 => {
+                        self.open_options_at(false, horizon_client::options_ui::Page::Pvp);
+                        self.fenrir.back_to_menu = true;
+                    }
                     _ => self.close_fenrir_menu(),
                 }
                 return;
@@ -374,6 +392,7 @@ impl Game<'_> {
             };
             self.settings.save(&Self::options_path());
             self.open_options_at(false, page);
+            self.fenrir.back_to_menu = true;
             return;
         }
         match tile {

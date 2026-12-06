@@ -424,6 +424,7 @@ impl Settings {
         ));
         // Fenrir: FPS-first settings, once.
         crate::pvp::apply_fps_defaults(&mut settings);
+        crate::pvp::publish_net(&settings.extras.pvp.fenrir);
         settings.describe_for_crashes();
         // Options.load: the backend asked for at startup, what a restart is measured from.
         Self {
@@ -737,6 +738,7 @@ impl Settings {
         self.to_file().serialize()
     }
     pub fn save(&self, path: &Path) {
+        crate::pvp::publish_net(&self.extras.pvp.fenrir);
         self.describe_for_crashes();
         if let Err(e) = fs::write(path, self.serialize()) {
             log::warn!("Horizon: options.txt is not saved: {e}");
@@ -819,6 +821,8 @@ pub enum Opt {
     Volume(usize),
     /// Setting `.1` of the native mod in row `.0` of Options > Mods, a range on a slider.
     ModSetting(u16, u16),
+    /// A number on the PvP & HUD page, on a slider.
+    PvpSlider(crate::pvp::Opt),
     SoundDevice,
     GuiScale,
     ViewBobbing,

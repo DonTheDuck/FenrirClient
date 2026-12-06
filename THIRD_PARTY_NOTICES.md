@@ -464,6 +464,8 @@ Fenrir rebuilds, in Rust, what these Minecraft mods do (`crates/horizon-client/s
 - **No Self Pop**: MIT.
 - **StreamSafe Coords**: MIT.
 - **HerosAnchorOptimizer** by HerobaneNair: MIT.
+- **Ravenclaw's Ping Equalizer** by Ravenclaw: MIT (`crates/horizon-client/src/net/ping_equalizer.rs`,
+  `crates/horizon-client/src/game/network/ping_equalizer.rs`).
 - **Combat Hitboxes+** by TrueWulf (https://github.com/TrueWulf/combat-hitboxes-plus): Apache-2.0
   (https://www.apache.org/licenses/LICENSE-2.0). Changes: rebuilt in Rust as part of the F3+B hitbox
   drawing, with a subset of its options.

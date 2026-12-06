@@ -780,6 +780,19 @@ impl Item {
             _ => return None,
         })
     }
+    /// A number item's slider place (0..1) and stops; None for a switch or a choice.
+    pub fn fraction(self, e: &Extras) -> Option<(f32, u32)> {
+        match self {
+            Item::Pvp(o) => o.fraction(&e.pvp),
+            _ => None,
+        }
+    }
+    /// A number item's slider moved to `position`.
+    pub fn set_fraction(self, e: &mut Extras, position: f32) {
+        if let Item::Pvp(o) = self {
+            o.set_fraction(&mut e.pvp, position);
+        }
+    }
     /// The value of the other items, as their button shows it.
     pub fn value(self, e: &Extras) -> String {
         match self {
