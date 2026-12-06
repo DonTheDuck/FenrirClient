@@ -3252,6 +3252,9 @@ impl Game<'_> {
             C::CustomPayload(p) if p.channel.starts_with("marlowcrystal:") => {
                 self.fenrir_payload(&p.channel, &p.data);
             }
+            C::CustomPayload(p) if p.channel.starts_with("ravenclawspingequalizer:") => {
+                self.ping_equalizer_payload(&p.channel, &p.data);
+            }
             C::CustomPayload(p) if p.channel == horizon_client::datapack_net::CHANNEL => {
                 horizon_client::datapack_net::accept_chunk(&p.data)?;
             }
@@ -3331,6 +3334,7 @@ impl Game<'_> {
                     player.entity_id = p.player_id;
                 }
                 self.fenrir_joined();
+                self.ping_equalizer_joined();
                 if let Some(r) = self.remote.as_mut() {
                     r.carried.set(Some(0));
                     // handleLogin makes a new ClientLevel: its predictions count from 0.
@@ -6165,6 +6169,7 @@ impl Game<'_> {
     /// One client tick while connected (Minecraft.tick with a ClientLevel).
     pub(super) fn tick_remote(&mut self) -> Result<()> {
         self.fenrir_tick();
+        self.ping_equalizer_tick();
         self.tick_remote_level()?;
         // Its rockets tick after the player (even waiting for chunks), then ParticleEngine.tick.
         self.tick_own_rockets();

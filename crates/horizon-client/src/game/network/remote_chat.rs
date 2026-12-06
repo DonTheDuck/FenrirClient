@@ -280,6 +280,10 @@ impl Game<'_> {
     /// unsigned packet on releases that have one. Before 1.20.5 even a command
     /// without message arguments carries the real last-seen acknowledgement.
     pub(super) fn send_command(&mut self, command: &str) {
+        // Fenrir's Ping Equalizer runs its own commands here.
+        if self.ping_equalizer_command(command) {
+            return;
+        }
         let Some(r) = self.remote.as_mut() else {
             return;
         };

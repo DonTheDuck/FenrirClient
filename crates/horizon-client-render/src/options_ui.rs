@@ -245,6 +245,7 @@ impl Opt {
             Opt::AllowCursorChanges => "options.allowCursorChanges",
             Opt::Volume(_) => "soundCategory.master",
             Opt::ModSetting(..) => "horizon.mods.settings",
+            Opt::PvpSlider(o) => o.caption_key(),
             Opt::SoundDevice => "options.audioDevice",
             Opt::GuiScale => "options.guiScale",
             Opt::ViewBobbing => "options.viewBobbing",
@@ -374,6 +375,7 @@ impl Opt {
             Opt::ModSetting(i, j) => {
                 Kind::Slider(mod_setting(s, i, j).map_or(0.0, |m| m.value.fraction()))
             }
+            Opt::PvpSlider(o) => Kind::Slider(o.fraction(&s.extras.pvp).map_or(0.0, |f| f.0)),
             Opt::ChatDelay => values::kind(s.file.double("chatDelay")),
             Opt::FovEffects | Opt::DarknessPulsing => {
                 Kind::Slider(s.file.double(self.file_key().unwrap()).sqrt() as f32)
@@ -443,6 +445,9 @@ impl Opt {
             return mod_setting(s, i, j)
                 .and_then(|m| m.tooltip.clone())
                 .unwrap_or_default();
+        }
+        if let Opt::PvpSlider(o) = self {
+            return o.description_key().to_owned();
         }
         let key = match self {
             Opt::InactivityFps => {
@@ -524,6 +529,7 @@ impl Opt {
                 }
                 _ => None,
             },
+            Opt::PvpSlider(o) => o.fraction(&s.extras.pvp).map(|f| f.1),
             _ => self.slider_steps(),
         };
         let next_pos = if let Some(steps) = steps {
@@ -549,6 +555,13 @@ impl Opt {
     pub fn label(self, s: &Settings) -> Text {
         if let Opt::ModSetting(i, j) = self {
             return mod_setting(s, i, j).map_or_else(|| Text::literal(""), mod_setting_label);
+        }
+        if let Opt::PvpSlider(o) = self {
+            let item = crate::extras::Item::Pvp(o);
+            return Text::option_name_value(
+                Text::literal(item.caption_text()),
+                Text::literal(item.value(&s.extras)),
+            );
         }
         let c = self.caption();
         match self {
@@ -936,6 +949,10 @@ impl Opt {
     }
     /// Set a slider from its 0..1 position (OptionInstance value sets).
     pub fn set_slider(self, s: &mut Settings, v: f32) {
+        if let Opt::PvpSlider(o) = self {
+            o.set_fraction(&mut s.extras.pvp, v);
+            return;
+        }
         if let Opt::ModSetting(i, j) = self {
             let setting = s
                 .mods
@@ -2744,7 +2761,12 @@ impl OptionsUi {
                     } else {
                         Text::literal(value)
                     };
-                    let widget = button(0.0, 0.0, width, label, Act::Extra(item));
+                    let widget = match item {
+                        crate::extras::Item::Pvp(o) if o.number(&s.extras.pvp).is_some() => {
+                            option_widget(s, Opt::PvpSlider(o), 0.0, 0.0, width)
+                        }
+                        _ => button(0.0, 0.0, width, label, Act::Extra(item)),
+                    };
                     // A setting of a switch that is off does nothing: inactive,
                     // as vanilla greys out an option that can't apply.
                     if item

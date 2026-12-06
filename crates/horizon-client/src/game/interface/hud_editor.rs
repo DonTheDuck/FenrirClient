@@ -73,7 +73,7 @@ impl Game<'_> {
         self.settings.save(&Self::options_path());
         if from_options {
             self.open_options_at(false, horizon_client::options_ui::Page::Pvp);
-        } else {
+        } else if !self.back_to_fenrir_menu() {
             self.screen = Screen::Playing;
             self.capture(true);
         }

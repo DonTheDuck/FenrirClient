@@ -51,6 +51,10 @@ pub(in crate::game) struct FenrirState {
     notified: bool,
     /// The mod menu's open tab (`interface/fenrir_menu.rs`).
     pub(in crate::game) menu_tab: u8,
+    /// Settings or the HUD editor were opened from the mod menu: closing them goes back to it.
+    pub(in crate::game) back_to_menu: bool,
+    /// Ping Equalizer's last public announcement (`game/network/ping_equalizer.rs`).
+    pub(in crate::game) pe_last_message: String,
 }
 
 /// Whether `m` holds a shield up, as Combat Hitboxes+ reads it: using an item with a shield in
@@ -317,7 +321,7 @@ impl Game<'_> {
         }
     }
 
-    fn fenrir_send(&mut self, channel: &str, data: Vec<u8>) {
+    pub(in crate::game) fn fenrir_send(&mut self, channel: &str, data: Vec<u8>) {
         if self.remote.is_some() {
             self.send(S::CustomPayload(
                 horizon_protocol::packets::configuration::CustomPayload {
@@ -408,7 +412,7 @@ impl Game<'_> {
     }
 }
 
-fn write_var_int(out: &mut Vec<u8>, value: i32) {
+pub(in crate::game) fn write_var_int(out: &mut Vec<u8>, value: i32) {
     let mut v = value as u32;
     loop {
         if v & !0x7F == 0 {

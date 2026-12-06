@@ -14,7 +14,9 @@ use std::sync::{
     atomic::{AtomicBool, Ordering},
 };
 
+use std::sync::mpsc::RecvTimeoutError;
 use std::thread::JoinHandle;
+use std::time::Instant;
 
 const CAPACITY: usize = 16 * 1024 * 1024;
 // Covers the pending transaction journal record as well as the queue's own node.
@@ -42,6 +44,8 @@ pub(crate) struct Inner {
     version: ServerVersion,
     secure_chat: Box<dyn Fn() -> Option<bool> + Send + Sync>,
     phase: Mutex<(u64, Phase)>,
+    /// The phase is play: what Ping Equalizer delays.
+    play: Arc<AtomicBool>,
 }
 impl std::ops::Deref for QueuedWriter {
     type Target = Inner;
@@ -117,6 +121,7 @@ impl QueuedWriter {
             .ok_or_else(|| Error::new("network phase incarnation exhausted"))?;
         self.send(ack)?;
         *phase = (generation, protocol);
+        self.play.store(protocol == Phase::Play, Ordering::Release);
         Ok(())
     }
     pub(crate) fn prepare_packet(
@@ -167,38 +172,100 @@ impl QueuedWriter {
         #[cfg(any(test, feature = "test-payload-probe"))]
         let writing = probe.clone();
         let running = alive.clone();
+        let play = Arc::new(AtomicBool::new(false));
+        let in_play = play.clone();
         let worker = std::thread::Builder::new()
             .name("horizon-net-write".into())
             .spawn(move || {
-                while let Ok(job) = receiver.recv() {
-                    let disconnect = matches!(&job, WriteJob::Disconnect(_));
-                    #[cfg(any(test, feature = "test-payload-probe"))]
-                    {
-                        let bytes = match &job {
-                            WriteJob::Packet(b)
-                            | WriteJob::Contents(b)
-                            | WriteJob::Disconnect(b) => b.len(),
-                        };
-                        writing[0].fetch_add(1, Ordering::Relaxed);
-                        writing[2].store(bytes, Ordering::Relaxed);
-                        writing[3].store(1, Ordering::Relaxed);
-                    }
-                    let result = match job {
-                        WriteJob::Packet(body) | WriteJob::Disconnect(body) => writer.send(&body),
-                        WriteJob::Contents(contents) => writer.send_contents(&contents),
-                    };
-                    #[cfg(any(test, feature = "test-payload-probe"))]
-                    {
-                        if result.is_ok() {
-                            writing[1].fetch_add(1, Ordering::Relaxed);
+                {
+                    // One job to the socket; false once the writer ends.
+                    let mut write = |job: WriteJob| -> bool {
+                        let disconnect = matches!(&job, WriteJob::Disconnect(_));
+                        #[cfg(any(test, feature = "test-payload-probe"))]
+                        {
+                            let bytes = match &job {
+                                WriteJob::Packet(b)
+                                | WriteJob::Contents(b)
+                                | WriteJob::Disconnect(b) => b.len(),
+                            };
+                            writing[0].fetch_add(1, Ordering::Relaxed);
+                            writing[2].store(bytes, Ordering::Relaxed);
+                            writing[3].store(1, Ordering::Relaxed);
                         }
-                        writing[2].store(0, Ordering::Relaxed);
-                        writing[3].store(0, Ordering::Relaxed);
-                    }
-                    if result.is_err() || disconnect {
-                        running.store(false, Ordering::Release);
-                        writer.shutdown();
-                        break;
+                        let result = match job {
+                            WriteJob::Packet(body) | WriteJob::Disconnect(body) => {
+                                writer.send(&body)
+                            }
+                            WriteJob::Contents(contents) => writer.send_contents(&contents),
+                        };
+                        #[cfg(any(test, feature = "test-payload-probe"))]
+                        {
+                            if result.is_ok() {
+                                writing[1].fetch_add(1, Ordering::Relaxed);
+                            }
+                            writing[2].store(0, Ordering::Relaxed);
+                            writing[3].store(0, Ordering::Relaxed);
+                        }
+                        if result.is_err() || disconnect {
+                            running.store(false, Ordering::Release);
+                            writer.shutdown();
+                            return false;
+                        }
+                        true
+                    };
+                    // Fenrir's Ping Equalizer (`ping_equalizer`): play packets wait their part of
+                    // the delay here, in order; a disconnection goes after what waits, at once.
+                    let mut held: std::collections::VecDeque<(Instant, WriteJob)> =
+                        std::collections::VecDeque::new();
+                    'run: loop {
+                        while held.front().is_some_and(|(due, _)| *due <= Instant::now()) {
+                            let (_, job) = held.pop_front().expect("a held job");
+                            if !write(job) {
+                                break 'run;
+                            }
+                        }
+                        let job = match held.front() {
+                            Some((due, _)) => {
+                                let wait = due.saturating_duration_since(Instant::now());
+                                match receiver.recv_timeout(wait) {
+                                    Ok(job) => job,
+                                    Err(RecvTimeoutError::Timeout) => continue,
+                                    Err(RecvTimeoutError::Disconnected) => {
+                                        for (_, job) in held.drain(..) {
+                                            if !write(job) {
+                                                break;
+                                            }
+                                        }
+                                        break;
+                                    }
+                                }
+                            }
+                            None => match receiver.recv() {
+                                Ok(job) => job,
+                                Err(_) => break,
+                            },
+                        };
+                        let delay = if in_play.load(Ordering::Acquire) {
+                            crate::net::ping_equalizer::outbound_delay()
+                        } else {
+                            std::time::Duration::ZERO
+                        };
+                        if matches!(job, WriteJob::Disconnect(_)) {
+                            for (_, job) in held.drain(..) {
+                                if !write(job) {
+                                    break 'run;
+                                }
+                            }
+                            write(job);
+                            break;
+                        }
+                        if delay.is_zero() && held.is_empty() {
+                            if !write(job) {
+                                break;
+                            }
+                        } else {
+                            held.push_back((Instant::now() + delay, job));
+                        }
                     }
                 }
                 writer
@@ -217,6 +284,7 @@ impl QueuedWriter {
             version,
             secure_chat,
             phase: Mutex::new((0, Phase::Configuration)),
+            play,
         })))
     }
     /// Stop acceptance, cancel unpublished reservations and drain published writes.

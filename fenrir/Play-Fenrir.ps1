@@ -1,7 +1,7 @@
 # Fenrir Client test build: prepares the game files from your own Minecraft once, then starts Fenrir.
 #
-# No Microsoft sign-in yet: single player works, and offline-mode servers (online-mode=false) let you
-# join under the name you pick. Online-mode servers will refuse you until Fenrir's sign-in is approved.
+# Started this way there is no Microsoft sign-in: single player and offline-mode servers work. To join
+# online-mode servers, run Use-In-Launcher.cmd and play from the Fenrir Launcher, signed in.
 #
 # Needs: Minecraft: Java Edition 26.3 played once in the official launcher (its Java runtime prepares the
 # game files with the exporters shipped beside this script).
@@ -13,12 +13,14 @@
 #   .\Play-Fenrir.ps1 -World TestWorld                 # straight into a single-player world
 #   .\Play-Fenrir.ps1 -Server localhost:25565 -Name Duck
 #   .\Play-Fenrir.ps1 -Resources <folder>              # reuse game files another Horizon install prepared
+#   .\Play-Fenrir.ps1 -Launcher                        # put this build into the Fenrir Launcher, to play signed in
 
 param(
     [string]$Name = "FenrirDev",
     [string]$Server = "",
     [string]$World = "",
-    [string]$Resources = ""
+    [string]$Resources = "",
+    [switch]$Launcher
 )
 
 $ErrorActionPreference = "Stop"
@@ -102,6 +104,31 @@ if ($LASTEXITCODE -ne 0) {
         Read-Host "Press Enter to close"
         exit 1
     }
+}
+
+# -Launcher: this build becomes the Fenrir Launcher's installed version, so its Play signs you in with
+# your Microsoft account and online-mode servers let you join. Run it again after each update.
+if ($Launcher) {
+    $tag = "v2026.12.6"
+    $versions = Join-Path $env:APPDATA "fenrir-launcher\versions"
+    $dest = Join-Path $versions $tag
+    New-Item -ItemType Directory -Force -Path $dest | Out-Null
+    Write-Host "Copying this build into the Fenrir Launcher ($dest)..."
+    robocopy $root $dest /E /NFL /NDL /NJH /NJS /NP /XF "horizon-client.exe.part*" "horizon-client.exe.sha256" | Out-Null
+    if ($LASTEXITCODE -ge 8) {
+        Write-Host "Copying failed (robocopy $LASTEXITCODE). Close the game and the launcher, then try again."
+        Read-Host "Press Enter to close"
+        exit 1
+    }
+    $prepared = Join-Path $dest ".local\horizon-client\26.3"
+    if ($resources -ne (Join-Path $root ".local\horizon-client\26.3") -and -not (Test-Path (Join-Path $prepared "horizon-resources.json"))) {
+        robocopy $resources $prepared /E /NFL /NDL /NJH /NJS /NP | Out-Null
+    }
+    New-Item -ItemType File -Force -Path (Join-Path $dest ".installed") | Out-Null
+    Write-Host ""
+    Write-Host "Done. Open the Fenrir Launcher, sign in with Microsoft (Accounts), and press Play."
+    Read-Host "Press Enter to close"
+    exit 0
 }
 
 $env:HORIZON_HOME = Join-Path $data "home"
