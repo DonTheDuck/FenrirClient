@@ -830,9 +830,15 @@ impl Game<'_> {
             }
             // `extractItemGroupRenderState`: GROUND, seeded by the entity id.
             let owner = owner_at([q.x, q.y, q.z], 0.0, "minecraft:item");
+            // Fenrir's 2D items: the inventory picture, turned to face the camera.
+            let flat = self.settings.extras.pvp.fenrir.flat_items;
             let state = self.resolve_item(
                 &item.stack,
-                DisplayContext::Ground,
+                if flat {
+                    DisplayContext::Gui
+                } else {
+                    DisplayContext::Ground
+                },
                 Some(&owner),
                 item.id as i32,
             );
@@ -872,12 +878,29 @@ impl Game<'_> {
             };
             let seed = i64::from(self.pack.item_renderer.item_id(&item.stack.item))
                 + i64::from(item.stack.damage);
-            let copies = item_render::cluster_poses_with_depth(
-                pose,
-                item_render::rendered_amount(item.stack.count),
-                seed,
-                hi.z - lo.z,
-            );
+            let copies = if flat {
+                let size = f32::from(self.settings.extras.pvp.fenrir.flat_item_size) / 100.0 * 0.5;
+                let centre = (lo + hi) * 0.5;
+                let to_camera = -pos.as_vec3();
+                let yaw = to_camera.x.atan2(to_camera.z);
+                let level = (to_camera.x * to_camera.x + to_camera.z * to_camera.z).sqrt();
+                let up = to_camera.y.atan2(level);
+                vec![
+                    glam::Mat4::from_translation(pos.as_vec3())
+                        * glam::Mat4::from_translation(glam::Vec3::new(0.0, size * 0.6 + bob * 0.5, 0.0))
+                        * glam::Mat4::from_rotation_y(yaw)
+                        * glam::Mat4::from_rotation_x(-up)
+                        * glam::Mat4::from_scale(glam::Vec3::splat(size))
+                        * glam::Mat4::from_translation(-centre),
+                ]
+            } else {
+                item_render::cluster_poses_with_depth(
+                    pose,
+                    item_render::rendered_amount(item.stack.count),
+                    seed,
+                    hi.z - lo.z,
+                )
+            };
             // Use the same animated, spun, clustered transforms as the draw.
             // ItemEntity's collision box is only 0.25 blocks and cannot prove
             // that this larger rendered model stays behind an occluder.

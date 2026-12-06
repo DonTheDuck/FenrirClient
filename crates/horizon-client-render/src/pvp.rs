@@ -829,6 +829,30 @@ pub struct Fenrir {
     pub older_servers: bool,
     /// Ravenclaw's Ping Equalizer: its `/pingequalizer` (`/pe`) commands work.
     pub ping_equalizer: bool,
+    /// Your own name shows as [`Pvp::spoof_name`] everywhere on your screen (`/fenrir name`).
+    pub name_spoof: bool,
+    /// Your own skin and cape show as Steve's, on your screen.
+    pub steve_skin: bool,
+    /// The chat shows only while it is open (T or /).
+    pub hide_chat: bool,
+    /// The Fenrir mark before your name and other Fenrir players' names, over their heads.
+    pub name_mark: bool,
+    /// Dropped items as flat pictures facing you, as in the inventory.
+    pub flat_items: bool,
+    /// Their size, in percent.
+    pub flat_item_size: u8,
+    /// Motion blur: the last frames blend into this one.
+    pub motion_blur: bool,
+    /// How much of the last frames stays, in percent.
+    pub blur_strength: u8,
+    /// Only while the camera turns, the more the faster.
+    pub blur_turning: bool,
+    /// How fast a turn makes the full blur, in degrees a frame at 60 FPS.
+    pub blur_turn_speed: u8,
+    /// A sharp circle in the middle of the screen, in percent of its height.
+    pub blur_sharp_centre: u8,
+    /// The trail lasts the same time at any frame rate.
+    pub blur_steady: bool,
 }
 impl Default for Fenrir {
     fn default() -> Self {
@@ -852,6 +876,18 @@ impl Default for Fenrir {
             fps_tuned: false,
             older_servers: true,
             ping_equalizer: true,
+            name_spoof: false,
+            steve_skin: false,
+            hide_chat: false,
+            name_mark: true,
+            flat_items: false,
+            flat_item_size: 100,
+            motion_blur: false,
+            blur_strength: 50,
+            blur_turning: false,
+            blur_turn_speed: 6,
+            blur_sharp_centre: 0,
+            blur_steady: true,
         }
     }
 }
@@ -891,6 +927,10 @@ pub fn publish_net(f: &Fenrir) {
 pub const CRYSTAL_LINGER: (u8, u8) = (0, 200);
 pub const CRYSTAL_CONFIRM: (u8, u8) = (0, 30);
 pub const HITBOX_RANGES: (u8, u8) = (8, 128);
+pub const FLAT_ITEM_SIZES: (u8, u8) = (50, 200);
+pub const BLUR_STRENGTHS: (u8, u8) = (5, 95);
+pub const BLUR_TURN_SPEEDS: (u8, u8) = (1, 30);
+pub const BLUR_SHARP_CENTRES: (u8, u8) = (0, 100);
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Pvp {
@@ -906,6 +946,8 @@ pub struct Pvp {
     pub editor_key: String,
     pub combat: Combat,
     pub fenrir: Fenrir,
+    /// The name shown for yours while [`Fenrir::name_spoof`] is on.
+    pub spoof_name: String,
 }
 /// The HUD editor key's name for the controls (`Extras::set_key`).
 pub const HUD_EDITOR_KEY: &str = "horizon.hud_editor";
@@ -922,6 +964,7 @@ impl Default for Pvp {
             editor_key: "key.keyboard.unknown".into(),
             combat: Combat::default(),
             fenrir: Fenrir::default(),
+            spoof_name: "Player".into(),
         }
     }
 }
@@ -934,6 +977,16 @@ fn flag(value: &str, d: bool) -> bool {
 }
 fn f_set(v: &mut bool, value: &str) {
     *v = flag(value, *v);
+}
+/// A name `/fenrir name` takes: 1 to 16 characters, printable, no spaces or `§`.
+pub fn valid_spoof_name(value: &str) -> Option<String> {
+    let name = value.trim();
+    let ok = !name.is_empty()
+        && name.chars().count() <= 16
+        && name
+            .chars()
+            .all(|c| !c.is_whitespace() && !c.is_control() && c != '§');
+    ok.then(|| name.to_owned())
 }
 fn num(value: &str, (lo, hi): (u8, u8), d: u8) -> u8 {
     value.parse::<u8>().map_or(d, |v| v.clamp(lo, hi))
@@ -1067,6 +1120,33 @@ impl Pvp {
             "fenrirFpsTuned" => f_set(&mut self.fenrir.fps_tuned, value),
             "fenrirOlderServers" => f_set(&mut self.fenrir.older_servers, value),
             "fenrirPingEqualizer" => f_set(&mut self.fenrir.ping_equalizer, value),
+            "fenrirNameSpoof" => f_set(&mut self.fenrir.name_spoof, value),
+            "fenrirSpoofName" => {
+                if let Some(name) = valid_spoof_name(value) {
+                    self.spoof_name = name;
+                }
+            }
+            "fenrirSteveSkin" => f_set(&mut self.fenrir.steve_skin, value),
+            "fenrirHideChat" => f_set(&mut self.fenrir.hide_chat, value),
+            "fenrirNameMark" => f_set(&mut self.fenrir.name_mark, value),
+            "fenrirFlatItems" => f_set(&mut self.fenrir.flat_items, value),
+            "fenrirFlatItemSize" => {
+                self.fenrir.flat_item_size = num(value, FLAT_ITEM_SIZES, self.fenrir.flat_item_size)
+            }
+            "fenrirMotionBlur" => f_set(&mut self.fenrir.motion_blur, value),
+            "fenrirBlurStrength" => {
+                self.fenrir.blur_strength = num(value, BLUR_STRENGTHS, self.fenrir.blur_strength)
+            }
+            "fenrirBlurTurning" => f_set(&mut self.fenrir.blur_turning, value),
+            "fenrirBlurTurnSpeed" => {
+                self.fenrir.blur_turn_speed =
+                    num(value, BLUR_TURN_SPEEDS, self.fenrir.blur_turn_speed)
+            }
+            "fenrirBlurSharpCentre" => {
+                self.fenrir.blur_sharp_centre =
+                    num(value, BLUR_SHARP_CENTRES, self.fenrir.blur_sharp_centre)
+            }
+            "fenrirBlurSteady" => f_set(&mut self.fenrir.blur_steady, value),
             "viewTime" => {
                 t.time = match value {
                     "off" => None,
@@ -1228,6 +1308,27 @@ impl Pvp {
             out,
             "fenrirOlderServers:{}\nfenrirPingEqualizer:{}\n",
             f.older_servers, f.ping_equalizer,
+        );
+        let _ = write!(
+            out,
+            "fenrirNameSpoof:{}\nfenrirSpoofName:{}\nfenrirSteveSkin:{}\nfenrirHideChat:{}\nfenrirNameMark:{}\nfenrirFlatItems:{}\nfenrirFlatItemSize:{}\n",
+            f.name_spoof,
+            self.spoof_name,
+            f.steve_skin,
+            f.hide_chat,
+            f.name_mark,
+            f.flat_items,
+            f.flat_item_size,
+        );
+        let _ = write!(
+            out,
+            "fenrirMotionBlur:{}\nfenrirBlurStrength:{}\nfenrirBlurTurning:{}\nfenrirBlurTurnSpeed:{}\nfenrirBlurSharpCentre:{}\nfenrirBlurSteady:{}\n",
+            f.motion_blur,
+            f.blur_strength,
+            f.blur_turning,
+            f.blur_turn_speed,
+            f.blur_sharp_centre,
+            f.blur_steady,
         );
     }
 }
@@ -1404,6 +1505,29 @@ opts! {
         "No arrows or bee stingers stuck in players.";
     FenrirStreamSafe, "fenrir_stream_safe", "Stream safe",
         "For streaming: coordinates on screen are shifted by a secret offset (the position inside a chunk stays true), and block textures stop turning and plants stop shifting by position, so viewers can't work out where your base is.";
+    FenrirNameSpoof, "fenrir_name_spoof", "Name spoof",
+        "Your own name shows as another everywhere on your screen: name tag, chat, player list, scoreboard. Set it with /fenrir name <name>. Only you see it.";
+    FenrirSteveSkin, "fenrir_steve_skin", "Steve skin",
+        "Your own skin and cape show as Steve's on your screen, so viewers can't tell who you are.";
+    FenrirHideChat, "fenrir_hide_chat", "Hide chat",
+        "The chat shows only while it is open (T or /), not over the game.";
+    FenrirNameMark, "fenrir_name_mark", "Fenrir mark",
+        "The Fenrir wolf before your name over your head, and before the names of players a server says play Fenrir.";
+    FenrirFlatItems, "fenrir_flat_items", "2D items",
+        "Dropped items show as flat pictures facing you, as in the inventory, instead of spinning models.";
+    FenrirFlatItemSize, "fenrir_flat_item_size", "2D item size", "How big dropped items show.";
+    FenrirMotionBlur, "fenrir_motion_blur", "Motion blur",
+        "The last frames blend into each one, so movement leaves a trail.";
+    FenrirBlurStrength, "fenrir_blur_strength", "Blur strength",
+        "How much of the last frames stays: higher is a longer trail.";
+    FenrirBlurTurning, "fenrir_blur_turning", "Blur only when turning",
+        "Blur only while the camera turns, more the faster it turns; standing still stays sharp.";
+    FenrirBlurTurnSpeed, "fenrir_blur_turn_speed", "Full blur at turn speed",
+        "How fast a turn reaches the full blur, in degrees a frame at 60 FPS: lower blurs sooner.";
+    FenrirBlurSharpCentre, "fenrir_blur_sharp_centre", "Sharp centre",
+        "A circle in the middle of the screen that stays sharp, around the crosshair: its size in percent of the screen.";
+    FenrirBlurSteady, "fenrir_blur_steady", "Same at any FPS",
+        "The trail lasts the same time at any frame rate. Off, it blends a fixed share each frame, shorter at high FPS.";
     FenrirOlderServers, "fenrir_older_servers", "Older servers",
         "Join servers of older releases too (1.20.2 to 26.2), their packets translated as ViaFabricPlus does. The version is found from the server's status.";
     FenrirPingEqualizer, "fenrir_ping_equalizer", "Ping Equalizer",
@@ -1435,6 +1559,18 @@ pub fn rows() -> Vec<Result<Opt, &'static str>> {
             FenrirStreamSafe,
             FenrirOlderServers,
             FenrirPingEqualizer,
+            FenrirNameSpoof,
+            FenrirSteveSkin,
+            FenrirHideChat,
+            FenrirNameMark,
+            FenrirFlatItems,
+            FenrirFlatItemSize,
+            FenrirMotionBlur,
+            FenrirBlurStrength,
+            FenrirBlurTurning,
+            FenrirBlurTurnSpeed,
+            FenrirBlurSharpCentre,
+            FenrirBlurSteady,
         ]
         .map(Ok),
     );
@@ -1548,7 +1684,19 @@ impl Opt {
             | FenrirHideStuckArrows
             | FenrirStreamSafe
             | FenrirOlderServers
-            | FenrirPingEqualizer => None,
+            | FenrirPingEqualizer
+            | FenrirNameSpoof
+            | FenrirSteveSkin
+            | FenrirHideChat
+            | FenrirNameMark
+            | FenrirFlatItems
+            | FenrirMotionBlur => None,
+            FenrirFlatItemSize => Some(FenrirFlatItems),
+            FenrirBlurStrength
+            | FenrirBlurTurning
+            | FenrirBlurTurnSpeed
+            | FenrirBlurSharpCentre
+            | FenrirBlurSteady => Some(FenrirMotionBlur),
             FenrirCrystalLinger | FenrirCrystalLingerFrom | FenrirCrystalConfirm => {
                 Some(FenrirCrystalOptimizer)
             }
@@ -1613,6 +1761,14 @@ impl Opt {
             Opt::FenrirStreamSafe => p.fenrir.stream_safe,
             Opt::FenrirOlderServers => p.fenrir.older_servers,
             Opt::FenrirPingEqualizer => p.fenrir.ping_equalizer,
+            Opt::FenrirNameSpoof => p.fenrir.name_spoof,
+            Opt::FenrirSteveSkin => p.fenrir.steve_skin,
+            Opt::FenrirHideChat => p.fenrir.hide_chat,
+            Opt::FenrirNameMark => p.fenrir.name_mark,
+            Opt::FenrirFlatItems => p.fenrir.flat_items,
+            Opt::FenrirMotionBlur => p.fenrir.motion_blur,
+            Opt::FenrirBlurTurning => p.fenrir.blur_turning,
+            Opt::FenrirBlurSteady => p.fenrir.blur_steady,
             _ => return None,
         })
     }
@@ -1681,6 +1837,13 @@ impl Opt {
             Opt::FenrirHitboxColour => p.fenrir.hitbox_colour.label(),
             Opt::FenrirHitboxTarget => p.fenrir.hitbox_target.label(),
             Opt::FenrirHitboxRange => format!("{}", p.fenrir.hitbox_range),
+            Opt::FenrirFlatItemSize => format!("{}%", p.fenrir.flat_item_size),
+            Opt::FenrirBlurStrength => format!("{}%", p.fenrir.blur_strength),
+            Opt::FenrirBlurTurnSpeed => format!("{}°", p.fenrir.blur_turn_speed),
+            Opt::FenrirBlurSharpCentre => match p.fenrir.blur_sharp_centre {
+                0 => crate::lang::get_or("options.off", "Off"),
+                v => format!("{v}%"),
+            },
             Opt::ViewWeather => p
                 .tweaks
                 .weather
@@ -1712,6 +1875,10 @@ impl Opt {
             Opt::FenrirCrystalLinger => (f.crystal_linger, CRYSTAL_LINGER, 1),
             Opt::FenrirCrystalConfirm => (f.crystal_confirm, CRYSTAL_CONFIRM, 1),
             Opt::FenrirHitboxRange => (f.hitbox_range, HITBOX_RANGES, 8),
+            Opt::FenrirFlatItemSize => (f.flat_item_size, FLAT_ITEM_SIZES, 5),
+            Opt::FenrirBlurStrength => (f.blur_strength, BLUR_STRENGTHS, 1),
+            Opt::FenrirBlurTurnSpeed => (f.blur_turn_speed, BLUR_TURN_SPEEDS, 1),
+            Opt::FenrirBlurSharpCentre => (f.blur_sharp_centre, BLUR_SHARP_CENTRES, 5),
             _ => return None,
         })
     }
@@ -1724,6 +1891,21 @@ impl Opt {
             (f32::from(v.clamp(lo, hi) - lo) / span).clamp(0.0, 1.0),
             stops,
         ))
+    }
+    /// A click on a number option: a step up, or down with `back`, wrapping round.
+    fn step_number(self, p: &mut Pvp, back: bool) {
+        let Some((v, (lo, hi), by)) = self.number(p) else {
+            return;
+        };
+        let next = match back {
+            false if v >= hi => lo,
+            false => v.saturating_add(by).min(hi),
+            true if v <= lo => hi,
+            true => v.saturating_sub(by).max(lo),
+        };
+        let stops = f32::from((hi - lo) / by.max(1)).max(1.0);
+        let position = f32::from((next - lo) / by.max(1)) / stops;
+        self.set_fraction(p, position);
     }
     /// A number option's slider moved to `position` (0..1): the nearest value on its steps.
     pub fn set_fraction(self, p: &mut Pvp, position: f32) {
@@ -1755,6 +1937,10 @@ impl Opt {
             Opt::FenrirCrystalLinger => f.crystal_linger = v,
             Opt::FenrirCrystalConfirm => f.crystal_confirm = v,
             Opt::FenrirHitboxRange => f.hitbox_range = v,
+            Opt::FenrirFlatItemSize => f.flat_item_size = v,
+            Opt::FenrirBlurStrength => f.blur_strength = v,
+            Opt::FenrirBlurTurnSpeed => f.blur_turn_speed = v,
+            Opt::FenrirBlurSharpCentre => f.blur_sharp_centre = v,
             _ => {}
         }
     }
@@ -1892,6 +2078,18 @@ impl Opt {
             Opt::FenrirStreamSafe => p.fenrir.stream_safe = !p.fenrir.stream_safe,
             Opt::FenrirOlderServers => p.fenrir.older_servers = !p.fenrir.older_servers,
             Opt::FenrirPingEqualizer => p.fenrir.ping_equalizer = !p.fenrir.ping_equalizer,
+            Opt::FenrirNameSpoof => p.fenrir.name_spoof = !p.fenrir.name_spoof,
+            Opt::FenrirSteveSkin => p.fenrir.steve_skin = !p.fenrir.steve_skin,
+            Opt::FenrirHideChat => p.fenrir.hide_chat = !p.fenrir.hide_chat,
+            Opt::FenrirNameMark => p.fenrir.name_mark = !p.fenrir.name_mark,
+            Opt::FenrirFlatItems => p.fenrir.flat_items = !p.fenrir.flat_items,
+            Opt::FenrirMotionBlur => p.fenrir.motion_blur = !p.fenrir.motion_blur,
+            Opt::FenrirBlurTurning => p.fenrir.blur_turning = !p.fenrir.blur_turning,
+            Opt::FenrirBlurSteady => p.fenrir.blur_steady = !p.fenrir.blur_steady,
+            Opt::FenrirFlatItemSize
+            | Opt::FenrirBlurStrength
+            | Opt::FenrirBlurTurnSpeed
+            | Opt::FenrirBlurSharpCentre => self.step_number(p, back),
             Opt::ViewWeather => {
                 let all: Vec<_> = std::iter::once(None)
                     .chain(ViewWeather::ALL.map(Some))

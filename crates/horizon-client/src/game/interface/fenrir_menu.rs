@@ -28,7 +28,6 @@ const FENRIR: &[Tile] = &[
     Tile::Opt(Opt::FenrirLegacyTilt),
     Tile::Opt(Opt::FenrirHitboxes),
     Tile::Opt(Opt::FenrirHideStuckArrows),
-    Tile::Opt(Opt::FenrirStreamSafe),
     Tile::Opt(Opt::FenrirPingEqualizer),
     Tile::Opt(Opt::FenrirOlderServers),
 ];
@@ -57,11 +56,21 @@ const VISUALS: &[Tile] = &[
     Tile::Opt(Opt::NumericEnchants),
     Tile::Opt(Opt::CombatIndicator),
     Tile::Opt(Opt::ChatTimestamps),
+    Tile::Opt(Opt::FenrirMotionBlur),
+    Tile::Opt(Opt::FenrirFlatItems),
+    Tile::Opt(Opt::FenrirNameMark),
 ];
-const TABS: [(&str, &str, &[Tile]); 3] = [
+const STREAMER: &[Tile] = &[
+    Tile::Opt(Opt::FenrirStreamSafe),
+    Tile::Opt(Opt::FenrirNameSpoof),
+    Tile::Opt(Opt::FenrirSteveSkin),
+    Tile::Opt(Opt::FenrirHideChat),
+];
+const TABS: [(&str, &str, &[Tile]); 4] = [
     ("horizon.fenrir.menu.tab.pvp", "PvP", FENRIR),
     ("horizon.fenrir.menu.tab.hud", "HUD", HUD),
     ("horizon.fenrir.menu.tab.visuals", "Visuals", VISUALS),
+    ("horizon.fenrir.menu.tab.streamer", "Streamer", STREAMER),
 ];
 
 const TILE_W: f32 = 96.0;

@@ -55,6 +55,10 @@ pub(in crate::game) struct FenrirState {
     pub(in crate::game) back_to_menu: bool,
     /// Ping Equalizer's last public announcement (`game/network/ping_equalizer.rs`).
     pub(in crate::game) pe_last_message: String,
+    /// Players a server says play Fenrir (`fenrir:users`), by UUID (`fenrir_extras.rs`).
+    pub(in crate::game) users: std::collections::HashSet<u128>,
+    /// The camera's turn last frame, for motion blur's turning mode: yaw, pitch, when.
+    pub(in crate::game) blur_last: Option<(f32, f32, std::time::Instant)>,
 }
 
 /// Whether `m` holds a shield up, as Combat Hitboxes+ reads it: using an item with a shield in

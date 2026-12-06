@@ -677,7 +677,7 @@ pub(super) struct Remote {
     custom_completions: std::collections::BTreeSet<String>,
     players: HashMap<u128, String>,
     /// `ClientPacketListener.playerInfoMap` as player-list entries, and which of them are listed.
-    tab_players: HashMap<u128, horizon_client::tab_list::TabPlayer>,
+    pub(in crate::game) tab_players: HashMap<u128, horizon_client::tab_list::TabPlayer>,
     /// Each listed profile's unpacked `textures` property.
     skin_textures: HashMap<u128, horizon_client::skins::Textures>,
     /// Active skin and cape from the services profile when the server sent none.
@@ -3252,6 +3252,9 @@ impl Game<'_> {
             C::CustomPayload(p) if p.channel.starts_with("marlowcrystal:") => {
                 self.fenrir_payload(&p.channel, &p.data);
             }
+            C::CustomPayload(p) if p.channel == "fenrir:users" => {
+                self.fenrir_users_payload(&p.data);
+            }
             C::CustomPayload(p) if p.channel.starts_with("ravenclawspingequalizer:") => {
                 self.ping_equalizer_payload(&p.channel, &p.data);
             }
@@ -3335,6 +3338,7 @@ impl Game<'_> {
                 }
                 self.fenrir_joined();
                 self.ping_equalizer_joined();
+                self.fenrir_extras_joined();
                 if let Some(r) = self.remote.as_mut() {
                     r.carried.set(Some(0));
                     // handleLogin makes a new ClientLevel: its predictions count from 0.
@@ -5621,6 +5625,13 @@ impl Game<'_> {
             }
             capes.insert(local, OFFLINE.into());
         }
+        // Fenrir's Steve skin: your own skin and cape show as Steve's, on your screen.
+        if self.settings.extras.pvp.fenrir.steve_skin {
+            resolved.retain(|(u, _)| *u != local);
+            resolved.push((local, "entity/player/wide/steve".into()));
+            slim.remove(&local);
+            capes.remove(&local);
+        }
         // PlayerInfo.getSkin: the downloaded skin and its model, else the
         // profile's default skin (DefaultPlayerSkin.get), slim or wide.
         let skin_of = |skins: &HashMap<u128, String>, uuid: u128| match skins.get(&uuid) {
@@ -6170,6 +6181,7 @@ impl Game<'_> {
     pub(super) fn tick_remote(&mut self) -> Result<()> {
         self.fenrir_tick();
         self.ping_equalizer_tick();
+        self.fenrir_extras_tick();
         self.tick_remote_level()?;
         // Its rockets tick after the player (even waiting for chunks), then ParticleEngine.tick.
         self.tick_own_rockets();
