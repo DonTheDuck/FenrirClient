@@ -21,6 +21,8 @@ concurrency:
   cancel-in-progress: false
 jobs:
   deploy:
+    # Pushes wait until it's set up (docs/fenrir-presence.md); running it by hand says what's missing.
+    if: github.event_name == 'workflow_dispatch' || vars.FENRIR_D1_ID != ''
     runs-on: ubuntu-latest
     defaults:
       run:
