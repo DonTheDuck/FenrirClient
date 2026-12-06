@@ -5422,6 +5422,7 @@ impl Game<'_> {
                 .as_ref()
                 .and_then(|r| r.skins.get(&p.uuid).cloned())
                 .unwrap_or_else(|| horizon_client::tab_list::default_skin(p.uuid).to_owned());
+            p.mark = self.settings.extras.pvp.fenrir.name_mark && self.plays_fenrir(p.uuid);
         }
         let r = self.remote.as_ref()?;
         let upside_down = players
@@ -6182,6 +6183,7 @@ impl Game<'_> {
         self.fenrir_tick();
         self.ping_equalizer_tick();
         self.fenrir_extras_tick();
+        self.fenrir_presence_tick();
         self.tick_remote_level()?;
         // Its rockets tick after the player (even waiting for chunks), then ParticleEngine.tick.
         self.tick_own_rockets();

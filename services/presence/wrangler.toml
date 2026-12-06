@@ -1,0 +1,21 @@
+# The Fenrir presence service (docs/fenrir-presence.md). Deployed by
+# .github/workflows/fenrir-presence.yml, which fills in the database id from the
+# FENRIR_D1_ID repository variable.
+name = "fenrir-presence"
+main = "src/index.ts"
+compatibility_date = "2026-11-01"
+workers_dev = true
+
+routes = [
+  { pattern = "api.fenrirclient.com", custom_domain = true },
+]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "fenrir-presence"
+database_id = "FENRIR_D1_ID"
+migrations_dir = "migrations"
+
+# Players not seen for 30 days are forgotten, once a day.
+[triggers]
+crons = ["17 4 * * *"]

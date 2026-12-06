@@ -40,6 +40,8 @@ pub struct TabPlayer {
     pub show_hat: bool,
     /// Skin texture path, e.g. `entity/player/wide/steve`.
     pub skin: String,
+    /// Fenrir: they play Fenrir, and the wolf goes before their name.
+    pub mark: bool,
 }
 impl TabPlayer {
     /// A player with the default skin for their UUID.
@@ -53,6 +55,7 @@ impl TabPlayer {
             list_order: 0,
             show_hat: true,
             skin: default_skin(uuid).to_owned(),
+            mark: false,
         }
     }
 }
@@ -488,7 +491,8 @@ impl TabList {
         let mut entries = Vec::with_capacity(players.len());
         for p in &players {
             let name = name_for_display(p, i.board).resolve_legacy();
-            max_name = max_name.max(width(&name));
+            // Fenrir's wolf before the name takes 9 more.
+            max_name = max_name.max(width(&name) + if p.mark { 9 } else { 0 });
             let mut entry = Entry {
                 name,
                 score: 0,
@@ -609,6 +613,19 @@ impl TabList {
                 xo += 9;
             }
             let spectator = p.game_mode == SPECTATOR;
+            if p.mark {
+                for &(mx, my, mw, mh, argb) in crate::pvp::FENRIR_MARK {
+                    let (x, y) = (xo + i32::from(mx), yo + i32::from(my));
+                    out.push(GuiDraw::Fill {
+                        x0: x,
+                        y0: y,
+                        x1: x + i32::from(mw),
+                        y1: y + i32::from(mh),
+                        color: argb,
+                    });
+                }
+                xo += 9;
+            }
             out.push(GuiDraw::Text {
                 text: entry.name.clone(),
                 x: xo,

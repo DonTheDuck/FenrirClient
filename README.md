@@ -64,7 +64,7 @@ Timestamps, compact chat, click to copy, Ctrl+F search, and **Hide chat** until 
 
 - Microsoft sign-in through the Fenrir Launcher
 - Join servers from 1.20.2 to 26.2 as well as 26.3
-- The Fenrir wolf before Fenrir players' names, on servers that run the Fenrir mark plugin (see [docs/fenrir-mark.md](docs/fenrir-mark.md))
+- The Fenrir wolf before Fenrir players' names, over heads and in the player list, on any server (see [docs/fenrir-mark.md](docs/fenrir-mark.md) and [docs/fenrir-presence.md](docs/fenrir-presence.md))
 
 ## Install
 

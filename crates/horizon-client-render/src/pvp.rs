@@ -835,8 +835,10 @@ pub struct Fenrir {
     pub steve_skin: bool,
     /// The chat shows only while it is open (T or /).
     pub hide_chat: bool,
-    /// The Fenrir mark before your name and other Fenrir players' names, over their heads.
+    /// The Fenrir mark before Fenrir players' names, over their heads and in the player list.
     pub name_mark: bool,
+    /// Other Fenrir players see the mark before yours (the presence service, `fenrir_presence.rs`).
+    pub show_me: bool,
     /// Dropped items as flat pictures facing you, as in the inventory.
     pub flat_items: bool,
     /// Their size, in percent.
@@ -886,6 +888,7 @@ impl Default for Fenrir {
             steve_skin: false,
             hide_chat: false,
             name_mark: true,
+            show_me: true,
             flat_items: false,
             flat_item_size: 100,
             motion_blur: false,
@@ -934,6 +937,26 @@ pub fn older_servers() -> bool {
 pub fn publish_net(f: &Fenrir) {
     OLDER_SERVERS.store(f.older_servers, std::sync::atomic::Ordering::Relaxed);
 }
+/// The Fenrir wolf drawn before Fenrir players' names (over heads, in the player list): 8 × 8
+/// text pixels as rectangles, x, y, width, height and `0xAARRGGBB`.
+pub const FENRIR_MARK: &[(u8, u8, u8, u8, u32)] = &[
+    (1, 0, 1, 1, 0xFF38_D6FF),
+    (6, 0, 1, 1, 0xFF38_D6FF),
+    (1, 1, 2, 1, 0xFF38_D6FF),
+    (5, 1, 2, 1, 0xFF38_D6FF),
+    (1, 2, 6, 1, 0xFF38_D6FF),
+    (0, 3, 8, 1, 0xFF38_D6FF),
+    (0, 4, 2, 1, 0xFF38_D6FF),
+    (2, 4, 1, 1, 0xFF0B_0620),
+    (3, 4, 2, 1, 0xFF38_D6FF),
+    (5, 4, 1, 1, 0xFF0B_0620),
+    (6, 4, 2, 1, 0xFF38_D6FF),
+    (1, 5, 6, 1, 0xFF38_D6FF),
+    (2, 6, 1, 1, 0xFF38_D6FF),
+    (3, 6, 2, 1, 0xFFFF_4FB8),
+    (5, 6, 1, 1, 0xFF38_D6FF),
+    (3, 7, 2, 1, 0xFF38_D6FF),
+];
 pub const CRYSTAL_LINGER: (u8, u8) = (0, 200);
 pub const CRYSTAL_CONFIRM: (u8, u8) = (0, 30);
 pub const HITBOX_RANGES: (u8, u8) = (8, 128);
@@ -1139,6 +1162,7 @@ impl Pvp {
             "fenrirSteveSkin" => f_set(&mut self.fenrir.steve_skin, value),
             "fenrirHideChat" => f_set(&mut self.fenrir.hide_chat, value),
             "fenrirNameMark" => f_set(&mut self.fenrir.name_mark, value),
+            "fenrirShowMe" => f_set(&mut self.fenrir.show_me, value),
             "fenrirFlatItems" => f_set(&mut self.fenrir.flat_items, value),
             "fenrirFlatItemSize" => {
                 self.fenrir.flat_item_size = num(value, FLAT_ITEM_SIZES, self.fenrir.flat_item_size)
@@ -1346,8 +1370,8 @@ impl Pvp {
         );
         let _ = write!(
             out,
-            "fenrirFoodInfo:{}\nfenrirFoodSaturation:{}\nfenrirFoodPreview:{}\nfenrirFoodTooltip:{}\n",
-            f.food_info, f.food_saturation, f.food_preview, f.food_tooltip,
+            "fenrirFoodInfo:{}\nfenrirFoodSaturation:{}\nfenrirFoodPreview:{}\nfenrirFoodTooltip:{}\nfenrirShowMe:{}\n",
+            f.food_info, f.food_saturation, f.food_preview, f.food_tooltip, f.show_me,
         );
     }
 }
@@ -1531,7 +1555,9 @@ opts! {
     FenrirHideChat, "fenrir_hide_chat", "Hide chat",
         "The chat shows only while it is open (T or /), not over the game.";
     FenrirNameMark, "fenrir_name_mark", "Fenrir mark",
-        "The Fenrir wolf before your name over your head, and before the names of players a server says play Fenrir.";
+        "The Fenrir wolf before the names of players who use Fenrir, over their heads and in the player list.";
+    FenrirShowMe, "fenrir_show_me", "Show me as Fenrir",
+        "Other Fenrir players see the wolf before your name. While you play, Fenrir tells its service your Minecraft ID and when you last played, nothing else.";
     FenrirFlatItems, "fenrir_flat_items", "2D items",
         "Dropped items show as flat pictures facing you, as in the inventory, instead of spinning models.";
     FenrirFlatItemSize, "fenrir_flat_item_size", "2D item size", "How big dropped items show.";
@@ -1590,6 +1616,7 @@ pub fn rows() -> Vec<Result<Opt, &'static str>> {
             FenrirSteveSkin,
             FenrirHideChat,
             FenrirNameMark,
+            FenrirShowMe,
             FenrirFlatItems,
             FenrirFlatItemSize,
             FenrirMotionBlur,
@@ -1725,6 +1752,7 @@ impl Opt {
             | FenrirFoodInfo => None,
             FenrirFoodSaturation | FenrirFoodPreview | FenrirFoodTooltip => Some(FenrirFoodInfo),
             FenrirFlatItemSize => Some(FenrirFlatItems),
+            FenrirShowMe => Some(FenrirNameMark),
             FenrirBlurStrength
             | FenrirBlurTurning
             | FenrirBlurTurnSpeed
@@ -1798,6 +1826,7 @@ impl Opt {
             Opt::FenrirSteveSkin => p.fenrir.steve_skin,
             Opt::FenrirHideChat => p.fenrir.hide_chat,
             Opt::FenrirNameMark => p.fenrir.name_mark,
+            Opt::FenrirShowMe => p.fenrir.show_me,
             Opt::FenrirFlatItems => p.fenrir.flat_items,
             Opt::FenrirMotionBlur => p.fenrir.motion_blur,
             Opt::FenrirBlurTurning => p.fenrir.blur_turning,
@@ -2119,6 +2148,7 @@ impl Opt {
             Opt::FenrirSteveSkin => p.fenrir.steve_skin = !p.fenrir.steve_skin,
             Opt::FenrirHideChat => p.fenrir.hide_chat = !p.fenrir.hide_chat,
             Opt::FenrirNameMark => p.fenrir.name_mark = !p.fenrir.name_mark,
+            Opt::FenrirShowMe => p.fenrir.show_me = !p.fenrir.show_me,
             Opt::FenrirFlatItems => p.fenrir.flat_items = !p.fenrir.flat_items,
             Opt::FenrirMotionBlur => p.fenrir.motion_blur = !p.fenrir.motion_blur,
             Opt::FenrirBlurTurning => p.fenrir.blur_turning = !p.fenrir.blur_turning,

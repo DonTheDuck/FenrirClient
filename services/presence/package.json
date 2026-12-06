@@ -1,0 +1,12 @@
+{
+  "name": "fenrir-presence",
+  "private": true,
+  "description": "Which players use Fenrir Client, so Fenrir draws its mark before their names.",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy"
+  },
+  "devDependencies": {
+    "wrangler": "^4"
+  }
+}

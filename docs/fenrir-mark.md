@@ -9,14 +9,16 @@ support it, and the plan for showing it everywhere.
 | Where | Who gets the wolf |
 | --- | --- |
 | Any server, single player | You, over your own head (third person, F5) |
+| Any server, with the [presence service](fenrir-presence.md) up | Every Fenrir player with **Show me as Fenrir** on |
 | A server running the Fenrir mark plugin | Every Fenrir player on that server |
-| Any other server | Only you |
 
 A client can't tell on its own who else uses Fenrir: vanilla servers don't pass that between
-players. Something has to tell it. Today that is the server; later it can be a Fenrir service
-(see "The plan").
+players. Something has to tell it: the Fenrir presence service ([fenrir-presence.md](fenrir-presence.md))
+on any server, or the server itself through the plugin below.
 
-The wolf has its own switch: **Fenrir mark** in the Right Shift menu (Visuals), on by default.
+The wolf shows over heads and in the player list (Tab). It has its own switch: **Fenrir mark** in
+the Right Shift menu (Visuals), on by default. Under it, **Show me as Fenrir** (on by default)
+decides whether other players see yours.
 
 ## The protocol
 
@@ -63,24 +65,14 @@ Things a production version would add:
 
 ## The plan
 
-1. **Now:** your own wolf, and servers that run the plugin. Start with your own PvP server.
-2. **Next: a Fenrir presence service,** so the wolf shows on every server.
-   - The client, signed in, tells a small Fenrir web service "this Minecraft account plays Fenrir",
-     proving it with Mojang's session check (`sessionserver.mojang.com/session/minecraft/join` and
-     `hasJoined`), the same check servers use, so nobody can mark someone else.
-   - On a server, the client asks the service which of the players it sees are Fenrir players, in
-     batches, and caches the answer.
-   - The service keeps only UUIDs and a last-seen time, and forgets players after some weeks
-     without Fenrir.
-   - Needs: a host (a small server or a serverless function and a database), a domain, and a
-     privacy note in the launcher. It is the only part that costs money to run.
-   - Its address goes in `horizon-addresses` (Horizon's rule for every outside service), and the
-     whole feature stays behind the Fenrir mark switch.
+1. **Done:** your own wolf, and servers that run the plugin.
+2. **Done: the Fenrir presence service,** so the wolf shows on every server. See
+   [fenrir-presence.md](fenrir-presence.md) for how it works and how to set it up (Cloudflare
+   Workers and D1, free plan).
 3. **Later:** what the service makes possible: Fenrir cosmetics (capes, wings), friends lists,
-   badges for supporters or staff, each a choice to make on its own.
+   badges for supporters or staff, each a choice to make on its own. The service already answers
+   with a `mark` per player (`wolf` today), so variants need no new client protocol.
 
 ## Decisions still open
 
-- Where the presence service runs and who pays for it.
-- Whether marking is on by default for everyone, or a player chooses to be marked (privacy).
 - Whether the wolf has variants (staff, supporter, partner) and how they are granted.

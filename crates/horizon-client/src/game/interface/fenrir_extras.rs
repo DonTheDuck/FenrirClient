@@ -6,24 +6,7 @@ use crate::game::Game;
 use horizon_client::text::Text;
 
 /// The Fenrir wolf, 8 text pixels square, drawn before a name.
-pub(super) const FENRIR_MARK: horizon_hooks::players::Mark = &[
-    (1, 0, 1, 1, 0xFF38_D6FF),
-    (6, 0, 1, 1, 0xFF38_D6FF),
-    (1, 1, 2, 1, 0xFF38_D6FF),
-    (5, 1, 2, 1, 0xFF38_D6FF),
-    (1, 2, 6, 1, 0xFF38_D6FF),
-    (0, 3, 8, 1, 0xFF38_D6FF),
-    (0, 4, 2, 1, 0xFF38_D6FF),
-    (2, 4, 1, 1, 0xFF0B_0620),
-    (3, 4, 2, 1, 0xFF38_D6FF),
-    (5, 4, 1, 1, 0xFF0B_0620),
-    (6, 4, 2, 1, 0xFF38_D6FF),
-    (1, 5, 6, 1, 0xFF38_D6FF),
-    (2, 6, 1, 1, 0xFF38_D6FF),
-    (3, 6, 2, 1, 0xFFFF_4FB8),
-    (5, 6, 1, 1, 0xFF38_D6FF),
-    (3, 7, 2, 1, 0xFF38_D6FF),
-];
+pub(super) const FENRIR_MARK: horizon_hooks::players::Mark = horizon_client::pvp::FENRIR_MARK;
 
 /// The channel a server tells Fenrir players apart on: a list of UUIDs (16 bytes each, a
 /// VarInt count first), all of them each time. A server learns who plays Fenrir from
@@ -90,11 +73,15 @@ impl Game<'_> {
         if !self.settings.extras.pvp.fenrir.name_mark {
             return None;
         }
-        let fenrir = own
-            || self
-                .remote_player_uuid(m.id)
-                .is_some_and(|uuid| self.fenrir.users.contains(&uuid));
+        let fenrir = own || self.remote_player_uuid(m.id).is_some_and(|uuid| self.plays_fenrir(uuid));
         fenrir.then_some(FENRIR_MARK)
+    }
+
+    /// Whether `uuid` plays Fenrir: this player, a server's `fenrir:users`, or the presence service.
+    pub(in crate::game) fn plays_fenrir(&self, uuid: u128) -> bool {
+        self.remote.as_ref().is_some_and(|r| r.profile == uuid)
+            || self.fenrir.users.contains(&uuid)
+            || self.fenrir.presence.plays_fenrir(uuid)
     }
 
     /// On joining: the server learns this client plays Fenrir, if it listens.

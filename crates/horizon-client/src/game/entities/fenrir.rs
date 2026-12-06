@@ -61,6 +61,8 @@ pub(in crate::game) struct FenrirState {
     pub(in crate::game) users: std::collections::HashSet<u128>,
     /// The camera's turn last frame, for motion blur's turning mode: yaw, pitch, when.
     pub(in crate::game) blur_last: Option<(f32, f32, std::time::Instant)>,
+    /// The presence service: who else plays Fenrir (`game/network/fenrir_presence.rs`).
+    pub(in crate::game) presence: super::fenrir_presence::Presence,
 }
 
 /// Whether `m` holds a shield up, as Combat Hitboxes+ reads it: using an item with a shield in
