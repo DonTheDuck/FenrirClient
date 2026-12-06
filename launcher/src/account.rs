@@ -11,8 +11,7 @@
 //! The game binary itself, its harnesses and the servers don't go through the launcher's gate.
 //!
 //! The Azure app (client ID) is Fenrir's own, approved by Mojang ([`FENRIR_CLIENT_ID`]);
-//! `HORIZON_MSA_CLIENT_ID` at build time or at run time overrides it, and an empty one turns
-//! sign-in off.
+//! `HORIZON_MSA_CLIENT_ID` at build time or at run time overrides it (an empty one is ignored).
 pub mod session;
 
 use serde_json::{json, Value};
@@ -38,18 +37,21 @@ const SIGN_IN_AGAIN: &str = "Your Microsoft sign-in expired. Sign in again.";
 /// The Minecraft token is renewed when it has less than this left.
 const RENEW_BEFORE: u64 = 3600;
 
-/// The configured Azure app, if any: the run-time variable wins over the build-time one, and an
-/// empty value means none.
+/// The Azure app: the run-time variable wins over the build-time one, then Fenrir's own.
 /// Fenrir Client's Azure app, approved for the Minecraft services. It is no secret: every copy
 /// of the launcher carries it.
 pub const FENRIR_CLIENT_ID: &str = "10148641-f63c-4771-95f8-d0df63ea448f";
 
 pub fn client_id() -> Option<String> {
+    // An empty variable is no variable: a build whose workflow passed an unset repository
+    // variable still signs in with Fenrir's app.
+    let set = |v: &str| Some(v.trim().to_owned()).filter(|v| !v.is_empty());
     let id = std::env::var("HORIZON_MSA_CLIENT_ID")
         .ok()
-        .or_else(|| option_env!("HORIZON_MSA_CLIENT_ID").map(str::to_owned))
+        .and_then(|v| set(&v))
+        .or_else(|| option_env!("HORIZON_MSA_CLIENT_ID").and_then(set))
         .unwrap_or_else(|| FENRIR_CLIENT_ID.to_owned());
-    Some(id.trim().to_owned()).filter(|id| !id.is_empty())
+    Some(id)
 }
 
 /// Where the requests go: the real services, or a mock in tests.

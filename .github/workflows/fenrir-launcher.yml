@@ -1,8 +1,7 @@
 name: Fenrir launcher build
 # Builds the Fenrir Launcher for Windows x64 on GitHub's hosted runner and uploads it as a zip artifact. Run
 # it by hand (Actions tab, "Fenrir launcher build", Run workflow). It publishes nothing and holds no secrets:
-# Microsoft sign-in comes from the FENRIR_MSA_CLIENT_ID repository variable (an Azure app's client ID is
-# public); without it the launcher says sign-in is not configured.
+# Microsoft sign-in uses Fenrir's own Azure app, built into the launcher (launcher/src/account.rs).
 on:
   workflow_dispatch:
 permissions:
@@ -14,7 +13,6 @@ jobs:
     env:
       # The C runtime linked in, so the launcher needs no Visual C++ redistributable (as Horizon's).
       RUSTFLAGS: -C target-feature=+crt-static
-      HORIZON_MSA_CLIENT_ID: ${{ vars.FENRIR_MSA_CLIENT_ID }}
     defaults:
       run:
         working-directory: launcher
