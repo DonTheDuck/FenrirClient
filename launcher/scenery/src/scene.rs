@@ -1,3 +1,7 @@
+//! Fenrir: the sunset became a night sky in space: a nebula across it, three layers of stars
+//! drifting and twinkling, the odd shooting star, and the constellation Fenrir (a wolf) tracing
+//! itself in light. What follows is the sunset this was built on.
+//!
 //! The pixel sunset behind the glass look: a port of the website's `HorizonScene`
 //! (horizon-site `components/horizon-scene.tsx`, as the launcher mockup draws it with
 //! `wideSun={{ x: 0.72, scale: 1.1, rise: 0.1 }}`), with its seeds, its random draws in the same
@@ -16,6 +20,7 @@
 //!
 //! [`Backdrop`] is the same picture blurred, for the glass plates (`glass.rs`): GPUI has no
 //! backdrop filter, but the only thing under a plate is this scene.
+#![allow(dead_code)]
 use crate::art;
 use crate::sky::{motion, Clock, Motion};
 use gpui::{
@@ -190,6 +195,79 @@ pub struct Model {
     clouds: Vec<Cloud>,
     ridges: Vec<Ridge>,
     flies: Vec<Firefly>,
+    /// The constellation Fenrir: its box's left, top and width, in logical pixels.
+    wolf: (f64, f64, f64),
+}
+
+/// The constellation Fenrir, a wolf howling: its stars in a box 1 wide and `WOLF_ASPECT` high
+/// (nose, brow, ear tip, ear back, neck, back, tail root, tail tip, haunch, hind paw, fore paw,
+/// chest, throat, jaw), and the lines between them.
+const WOLF: [(f64, f64); 14] = [
+    (0.06, 0.08),
+    (0.2, 0.15),
+    (0.27, 0.0),
+    (0.33, 0.19),
+    (0.42, 0.33),
+    (0.63, 0.44),
+    (0.82, 0.5),
+    (0.98, 0.33),
+    (0.84, 0.72),
+    (0.8, 0.98),
+    (0.42, 0.98),
+    (0.36, 0.63),
+    (0.23, 0.33),
+    (0.12, 0.17),
+];
+const WOLF_ASPECT: f64 = 0.8;
+const WOLF_LINES: [(usize, usize); 15] = [
+    (0, 1),
+    (1, 2),
+    (2, 3),
+    (3, 4),
+    (4, 5),
+    (5, 6),
+    (6, 7),
+    (6, 8),
+    (8, 9),
+    (8, 11),
+    (11, 10),
+    (11, 12),
+    (12, 13),
+    (13, 0),
+    (4, 12),
+];
+const NEBULA_VIOLET: u32 = 0x7a2cff;
+const NEBULA_PINK: u32 = 0xff4fb8;
+const NEBULA_CYAN: u32 = 0x38d6ff;
+const WOLF_STAR: u32 = 0xbfe9ff;
+const WOLF_LINE: u32 = 0x8fd8ff;
+
+/// Value noise in two dimensions, four octaves, 0 to 1.
+fn noise2(x: f64, y: f64, seed: u32) -> f64 {
+    let hash = |i: i64, j: i64| -> f64 {
+        let mut h = (i as u64).wrapping_mul(0x9E37_79B9_7F4A_7C15)
+            ^ (j as u64).wrapping_mul(0xC2B2_AE3D_27D4_EB4F)
+            ^ u64::from(seed).wrapping_mul(0x1656_67B1_9E37_79F9);
+        h ^= h >> 29;
+        h = h.wrapping_mul(0xBF58_476D_1CE4_E5B9);
+        h ^= h >> 32;
+        (h & 0xFFFF) as f64 / 65535.
+    };
+    let (mut value, mut amp, mut freq, mut norm) = (0., 0.5, 1., 0.);
+    for _ in 0..4 {
+        let (px_, py) = (x * freq, y * freq);
+        let (i, j) = (px_.floor(), py.floor());
+        let (fx, fy) = (px_ - i, py - j);
+        let (sx, sy) = (fx * fx * (3. - 2. * fx), fy * fy * (3. - 2. * fy));
+        let (i, j) = (i as i64, j as i64);
+        let top = hash(i, j) + (hash(i + 1, j) - hash(i, j)) * sx;
+        let bottom = hash(i, j + 1) + (hash(i + 1, j + 1) - hash(i, j + 1)) * sx;
+        value += (top + (bottom - top) * sy) * amp;
+        norm += amp;
+        amp *= 0.5;
+        freq *= 2.03;
+    }
+    value / norm
 }
 
 fn make_cloud(rand: &mut Rng, w: i32, h: i32) -> Vec<u8> {
@@ -244,12 +322,18 @@ impl Model {
         let h = (height / px).ceil() as i32;
         let land = land_height / px;
         // Fenrir: a lower horizon than the sunset's, for more of the neon grid.
-        let horizon = round(h as f64 - land * 0.85) as i32;
-        let r = round(land * 0.4 * sun_scale) as i32;
+        let _ = (sun_scale, sun_rise, sun_x);
+        // Fenrir: no land; the sky is the whole window.
+        let horizon = h + 2;
+        // The constellation sits right of the middle, where the pages leave the sky open.
+        let wolf_w = (width * 0.3).min(height * 0.62 / WOLF_ASPECT).max(160.);
+        let wolf = (width * 0.64 - wolf_w * 0.5, height * 0.16, wolf_w);
+        // The "sun" is now the glow behind the constellation (the halo layer, which breathes).
+        let r = round(wolf_w * 0.75 / 2.4 / px) as i32;
         let sun = (
-            round(w as f64 * sun_x) as i32,
-            round(horizon as f64 - r as f64 * (0.45 + sun_rise)) as i32,
-            r,
+            round((wolf.0 + wolf_w * 0.5) / px) as i32,
+            round((wolf.1 + wolf_w * WOLF_ASPECT * 0.5) / px) as i32,
+            r.max(1),
         );
         let fog_top = round(horizon as f64 - land * 0.18) as i32;
         let glow = (0..w)
@@ -266,11 +350,12 @@ impl Model {
 
         let mut rand = Rng(7);
         let sky_height = horizon as f64 * px;
-        let star_count = round(width * sky_height / 5200.) as usize;
+        let star_count = round(width * height / 2600.) as usize;
         let mut stars = Vec::with_capacity(star_count);
+        let _ = sky_height;
         for _ in 0..star_count {
             let x = rand.next() * width;
-            let y = 2. + rand.next().powf(1.8) * sky_height * 0.75;
+            let y = rand.next() * height;
             let size = if rand.next() < 0.15 {
                 1.8
             } else {
@@ -314,14 +399,14 @@ impl Model {
                 rim_base: 0.15 + t * 0.35,
             });
         };
-        for _ in 0..3 {
+        for _ in 0..0 {
             let cw = (120. + rand.next() * 140.) / px;
             let y = horizon as f64 - land * (0.45 + rand.next() * 0.25);
             let ch = cw * (0.2 + rand.next() * 0.06);
             let speed = 0.5 + rand.next() * 0.8;
             add_cloud(&mut rand, y, cw, ch, speed, 0.4);
         }
-        for _ in 0..5 {
+        for _ in 0..0 {
             let y = horizon as f64 - 5. - rand.next() * land * 0.4;
             let cw = w as f64 * (0.08 + rand.next() * 0.12);
             let ch = 3. + rand.next() * 3.;
@@ -385,7 +470,8 @@ impl Model {
             ridge(23, hz, 0., 2, 130., 1., 0.55, 0x12052a, GRID, 1.),
             ridge(37, hz, 0., 2, 100., 1., 1., 0x12052a, GRID, 1.),
         ];
-        let _ = (&mut ridges, &TREES);
+        let _ = &TREES;
+        ridges.clear();
 
         let flies = (0..0usize)
             .map(|_| Firefly {
@@ -410,40 +496,46 @@ impl Model {
             clouds,
             ridges,
             flies,
+            wolf,
         }
     }
 
     /// The static sky (`paintStaticSky`) at a point in logical pixels, as straight RGB in 0..=1:
     /// the gradient to the horizon, the sun's glow on it and the haze over the land.
     fn sky_rgb(&self, x: f64, y: f64) -> [f64; 3] {
-        let horizon = self.horizon as f64 * self.px;
-        let t = clamp(y / horizon, 0., 1.);
-        let stops = &*SKY_STOPS;
-        let stop = |i: usize| stops[i];
-        let mut i = 0;
-        while i + 1 < SKY_STEPS && t > stop(i + 1) {
-            i += 1;
-        }
-        let f = clamp((t - stop(i)) / (stop(i + 1) - stop(i)), 0., 1.);
-        let mut c = lerp(rgb(SKY[i]), rgb(SKY[i + 1]), f);
-        // The glow: a radial gradient squeezed to an ellipse `width * 0.6` wide.
-        let ry = horizon * 0.32;
-        let u = (x - self.sun.0 as f64 * self.px) * ry / (self.width * 0.6);
-        let d = (u * u + (y - horizon).powi(2)).sqrt() / ry;
-        if d < 1. {
-            let stops = [
-                (0., SKY[14], 0.9),
-                (0.3, SKY[13], 0.55),
-                (0.65, SKY[12], 0.18),
-                (1., SKY[12], 0.),
-            ];
-            c = over(c, gradient(&stops, d));
-        }
-        let fog_top = self.fog_top as f64 * self.px;
-        if y >= fog_top {
-            let t = clamp((y - fog_top) / (horizon - fog_top), 0., 1.);
-            c = over(c, (rgb(FOG), 0.3 * t));
-        }
+        // Fenrir's space: near black above, deep violet below, a nebula along a diagonal band.
+        let height = (self.h as f64 * self.px).max(1.);
+        let (u, v) = (x / self.width.max(1.), y / height);
+        let mut c = gradient(
+            &[(0., 0x04020c, 1.), (0.55, 0x0b0620, 1.), (1., 0x1c0a35, 1.)],
+            clamp(v, 0., 1.),
+        )
+        .0;
+        // The band, from the lower left to the upper right.
+        let d = v - (0.92 - 0.78 * u);
+        let band = (-(d / 0.2).powi(2)).exp();
+        let cloud = noise2(x / 300., y / 300., 1);
+        let hue = noise2(x / 170. + 7.3, y / 170. + 2.1, 2);
+        let lit = band * smoothstep(0.32, 0.8, cloud);
+        let colour = if hue < 0.45 {
+            lerp(rgb(NEBULA_CYAN), rgb(NEBULA_VIOLET), hue / 0.45)
+        } else {
+            lerp(rgb(NEBULA_VIOLET), rgb(NEBULA_PINK), (hue - 0.45) / 0.55)
+        };
+        c = over(c, (colour, 0.5 * lit));
+        // A finer wisp over it, and dark dust lanes through it.
+        let wisp = noise2(x / 80. + 3., y / 80. + 9., 3);
+        c = over(
+            c,
+            (rgb(NEBULA_PINK), 0.12 * band * smoothstep(0.6, 0.9, wisp)),
+        );
+        let dust = noise2(x / 110. + 11., y / 110. + 5., 4);
+        c = lerp(c, [0., 0., 0.], 0.45 * band * smoothstep(0.55, 0.8, dust));
+        // Faint glows in two corners.
+        let corner =
+            |cu: f64, cv: f64, spread: f64| (-((u - cu).powi(2) + (v - cv).powi(2)) / spread).exp();
+        c = over(c, (rgb(NEBULA_PINK), 0.14 * corner(0.05, 1.0, 0.09)));
+        c = over(c, (rgb(NEBULA_CYAN), 0.08 * corner(0.95, 0.05, 0.07)));
         c
     }
 
@@ -454,7 +546,11 @@ impl Model {
         let r = self.sun.2 as f64 * 2.4 * self.px;
         let d = ((x - sx).powi(2) + (y - sy).powi(2)).sqrt() / r;
         gradient(
-            &[(0., HALO, a), (0.45, HALO, a * 0.3), (1., HALO, 0.)],
+            &[
+                (0., NEBULA_VIOLET, a * 0.5),
+                (0.5, NEBULA_VIOLET, a * 0.16),
+                (1., NEBULA_VIOLET, 0.),
+            ],
             d.min(1.),
         )
     }
@@ -493,6 +589,10 @@ impl Model {
                     push(&mut runs, x, y, color);
                 }
             }
+        }
+        // Fenrir: no sun.
+        if self.sun.2 > 0 {
+            return runs;
         }
         // The sun, in slices that drift down (`drawSun`).
         let (sx, sy, r) = (
@@ -1022,22 +1122,28 @@ impl Render for Scene {
         let m = &baked.model;
         let view = self.view;
         let tx = m.px as f32;
-        let halo_strength = (0.9 + 0.1 * (time * 0.9).sin()) as f32;
+        let halo_strength = (0.75 + 0.25 * (time * 0.45).sin()) as f32;
 
         // The sky's moving parts (`renderSky`): stars and the odd meteor, in logical pixels.
-        let sky_height = m.horizon as f64 * m.px;
         let shift = -view.0 * 4.;
         let tint = self.tint;
         let (star_cool, star_warm) = (tinted_u32(STAR_COOL, tint), tinted_u32(STAR_WARM, tint));
         let mut stars: Vec<(Bounds<Pixels>, f32, Hsla)> = Vec::new();
         for s in &m.stars {
             let twinkle = 0.5 + 0.5 * (time * s.speed + s.phase).sin();
-            let alpha =
-                s.b * (1. - smoothstep(0.4, 0.82, s.y / sky_height)) * (0.35 + 0.65 * twinkle);
+            let alpha = s.b * (0.35 + 0.65 * twinkle);
             if alpha < 0.04 {
                 continue;
             }
-            let x = s.x + shift;
+            // Fenrir: three depths drifting left, the nearer (bigger) stars faster.
+            let drift = if s.size > 1.5 {
+                6.
+            } else if s.cool {
+                3.
+            } else {
+                1.5
+            };
+            let x = (s.x + shift * drift / 3. - time * drift).rem_euclid(m.width + 8.) - 4.;
             let color = |a: f64| -> Hsla {
                 let c = if s.cool { star_cool } else { star_warm };
                 gpui::rgba(c << 8 | (a * 255.).round() as u32).into()
@@ -1058,7 +1164,7 @@ impl Render for Scene {
                 ));
             }
         }
-        stars.extend(meteor(time, m.width, sky_height, star_warm));
+        stars.extend(meteor(time, m.width, m.h as f64 * m.px * 1.4, star_warm));
 
         let mut runs = m.runs(time, view);
         if tint.is_some() {
@@ -1066,54 +1172,62 @@ impl Render for Scene {
                 run.3 = tinted_u32(run.3, tint);
             }
         }
-        let firefly = tinted_u32(FIREFLY, tint);
-        let flies: Vec<_> = m
-            .flies
-            .iter()
-            .filter_map(|f| {
-                let a = (time * f.blink + f.phase).sin().max(0.).powi(3);
-                if a < 0.05 {
-                    return None;
-                }
-                let x = round(f.x + (time * 0.35 + f.phase).sin() * 5. - view.0 * 8.) as i32;
-                let y = round(f.y + (time * 0.5 + f.phase * 1.7).sin() * 2.5) as i32;
-                (x >= 1 && x < m.w - 1 && y >= 1 && y < m.h - 1).then_some((x, y, a))
-            })
-            .collect();
 
-        // Fenrir's neon grid on the ground: lines across that roll towards the viewer, and lines
-        // that run to the sun's vanishing point, in texels (x, y, length, alpha).
-        let grid_colour = tinted_u32(GRID, tint);
-        let mut grid: Vec<(i32, i32, i32, f64)> = Vec::new();
-        let ground = m.horizon + 1;
-        let depth = (m.h - ground).max(1);
-        let roll = (time * 0.45).fract();
-        for k in 0..12 {
-            let f = (k as f64 + roll) / 12.;
-            let y = ground + (depth as f64 * f.powf(2.2)).round() as i32;
-            if y < m.h {
-                grid.push((0, y, m.w, 0.25 + 0.75 * f));
+        // The constellation Fenrir: its lines as small dots, a light running along them one
+        // line after another every 14 s, its stars breathing with a glow around each.
+        let (wx, wy, ww) = m.wolf;
+        let (wx, wy) = (wx - view.0 * 10., wy - view.1 * 4.);
+        let at = |i: usize| {
+            let (u, v) = WOLF[i];
+            (wx + u * ww, wy + v * ww * WOLF_ASPECT)
+        };
+        let line_colour = tinted_u32(WOLF_LINE, tint);
+        let star_colour = tinted_u32(WOLF_STAR, tint);
+        let cycle = 14.;
+        let trace = (time / cycle).fract() * (WOLF_LINES.len() as f64 + 3.);
+        let mut wolf: Vec<(Bounds<Pixels>, f32, Hsla)> = Vec::new();
+        for (n, &(a, b)) in WOLF_LINES.iter().enumerate() {
+            let ((ax, ay), (bx, by)) = (at(a), at(b));
+            let length = ((bx - ax).powi(2) + (by - ay).powi(2)).sqrt();
+            let dots = (length / 4.).ceil().max(1.) as usize;
+            // How far the running light has come along this line (0 to 1), and its afterglow.
+            let along = clamp(trace - n as f64, 0., 1.);
+            let after = clamp(1. - (trace - n as f64 - 1.) / 3., 0., 1.);
+            for k in 1..dots {
+                let f = k as f64 / dots as f64;
+                let lit = if f <= along {
+                    0.35 * after.max(0.4)
+                } else {
+                    0.
+                };
+                let head = if (f - along).abs() < 0.06 && along < 1. {
+                    0.5
+                } else {
+                    0.
+                };
+                let a = 0.16 + lit + head;
+                let (x, y) = (ax + (bx - ax) * f, ay + (by - ay) * f);
+                wolf.push((
+                    rect(x - 0.7, y - 0.7, 1.4, 1.4),
+                    0.7,
+                    alpha(line_colour, a).into(),
+                ));
             }
         }
-        let vx = (m.sun.0 as f64 + round(-view.0 * 1.5)) as i32;
-        let spread = (m.w as f64 / 4.).max(4.);
-        for i in -14i32..=14 {
-            let bottom = vx as f64 + i as f64 * spread;
-            let at = |y: i32| {
-                let t = (y - ground) as f64 / depth as f64;
-                (vx as f64 + (bottom - vx as f64) * t).round() as i32
-            };
-            for y in ground..m.h {
-                // A run to the next row's column, so shallow lines stay unbroken.
-                let (a, b) = (at(y), at(y + 1));
-                let (from, to) = (a.min(b), a.max(b));
-                let (from, to) = (from.max(0), to.min(m.w - 1));
-                if from <= to {
-                    let t = (y - ground) as f64 / depth as f64;
-                    grid.push((from, y, to - from + 1, 0.2 + 0.8 * t));
-                }
+        for (i, _) in WOLF.iter().enumerate() {
+            let (x, y) = at(i);
+            let breath = 0.75 + 0.25 * (time * 1.3 + i as f64 * 0.9).sin();
+            let r = if i == 0 || i == 7 { 2.6 } else { 2. };
+            for (scale, a) in [(4.5, 0.08), (2.6, 0.18), (1., 0.95)] {
+                let rr = r * scale * if scale > 1. { breath } else { 1. };
+                wolf.push((
+                    rect(x - rr, y - rr, rr * 2., rr * 2.),
+                    rr as f32,
+                    alpha(star_colour, a * breath).into(),
+                ));
             }
         }
+        stars.extend(wolf);
 
         let mut root = div()
             .absolute()
@@ -1167,38 +1281,8 @@ impl Render for Scene {
                     .h(px(*rows as f32 * tx)),
             );
         }
-        root.child(
-            canvas(
-                |_, _, _| {},
-                move |bounds, (), window, _| {
-                    for (x, y, len, a) in grid {
-                        let b = Bounds::new(
-                            bounds.origin + point(px(x as f32 * tx), px(y as f32 * tx)),
-                            size(px(len as f32 * tx), px(tx)),
-                        );
-                        window.paint_quad(fill(b, alpha(grid_colour, a)));
-                    }
-                    for (x, y, a) in flies {
-                        let at = |dx: i32, dy: i32, a: f64| {
-                            let b = Bounds::new(
-                                bounds.origin
-                                    + point(px((x + dx) as f32 * tx), px((y + dy) as f32 * tx)),
-                                size(px(tx), px(tx)),
-                            );
-                            fill(b, alpha(firefly, a))
-                        };
-                        window.paint_quad(at(0, 0, a));
-                        for (dx, dy) in [(-1, 0), (1, 0), (0, -1), (0, 1)] {
-                            window.paint_quad(at(dx, dy, a * 0.25));
-                        }
-                    }
-                },
-            )
-            .absolute()
-            .top_0()
-            .left_0()
-            .size_full(),
-        )
+        let _ = (&m.flies, FIREFLY);
+        root
     }
 }
 
@@ -1713,5 +1797,63 @@ mod tests {
         // Model::new with blur 0 makes a sharp backdrop.
         assert!(Backdrop::new(&Model::new(320., 200.), 0., false).sharp);
         assert!(!Backdrop::new(&Model::new(320., 200.), 24., false).sharp);
+    }
+}
+
+#[cfg(test)]
+mod fenrir_preview {
+    use super::*;
+
+    /// `FENRIR_PREVIEW=out.png cargo test -p horizon-launcher-scenery fenrir_preview -- --ignored`:
+    /// the still sky, its glow and the constellation, to look at.
+    #[test]
+    #[ignore]
+    fn preview() {
+        let Ok(out) = std::env::var("FENRIR_PREVIEW") else {
+            return;
+        };
+        let (w, h) = (1280usize, 800usize);
+        let m = Model::new(w as f64, h as f64);
+        let mut img = image::RgbImage::new(w as u32, h as u32);
+        for y in 0..h {
+            for x in 0..w {
+                let (xf, yf) = (x as f64 + 0.5, y as f64 + 0.5);
+                let c = over(m.sky_rgb(xf, yf), m.halo(xf, yf, 0.5));
+                img.put_pixel(x as u32, y as u32, image::Rgb(c.map(|v| byte(v))));
+            }
+        }
+        let mut dot = |x: f64, y: f64, r: f64, c: [u8; 3]| {
+            for dy in -(r.ceil() as i32)..=r.ceil() as i32 {
+                for dx in -(r.ceil() as i32)..=r.ceil() as i32 {
+                    let (px_, py) = (x as i32 + dx, y as i32 + dy);
+                    if (dx * dx + dy * dy) as f64 <= r * r
+                        && px_ >= 0
+                        && py >= 0
+                        && (px_ as usize) < w
+                        && (py as usize) < h
+                    {
+                        img.put_pixel(px_ as u32, py as u32, image::Rgb(c));
+                    }
+                }
+            }
+        };
+        for s in &m.stars {
+            let v = (s.b * 255.) as u8;
+            dot(s.x, s.y, s.size / 2., [v, v, v]);
+        }
+        let (wx, wy, ww) = m.wolf;
+        let at = |i: usize| (wx + WOLF[i].0 * ww, wy + WOLF[i].1 * ww * WOLF_ASPECT);
+        for &(a, b) in &WOLF_LINES {
+            let ((ax, ay), (bx, by)) = (at(a), at(b));
+            for k in 0..60 {
+                let f = k as f64 / 60.;
+                dot(ax + (bx - ax) * f, ay + (by - ay) * f, 0.7, [90, 150, 190]);
+            }
+        }
+        for i in 0..WOLF.len() {
+            let (x, y) = at(i);
+            dot(x, y, 2.5, [200, 235, 255]);
+        }
+        img.save(out).unwrap();
     }
 }
