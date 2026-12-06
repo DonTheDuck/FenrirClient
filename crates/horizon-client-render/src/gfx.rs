@@ -238,6 +238,7 @@ mod entity_outline;
 #[doc(hidden)]
 pub mod entity_pixel_test;
 mod fluid;
+mod motion_blur;
 mod prepared_model;
 #[cfg(feature = "test-support")]
 pub use prepared_model::fail_next_prepared_upload;
@@ -1832,6 +1833,12 @@ pub struct Renderer {
     menu_blur: Option<crate::menu_blur::MenuBlur>,
     /// `post_effect` chains, made on first use.
     post_effects: Option<crate::post_chain::PostEffects>,
+    /// Fenrir's motion blur (`gfx/motion_blur.rs`), made on first use.
+    motion_blur: Option<motion_blur::MotionBlur>,
+    /// What the game set for it this frame: how much of the last frames stays, the sharp centre.
+    motion_blur_settings: (f32, f32),
+    /// The format the real frame's overlay draws in (its view of the frame).
+    motion_blur_view: wgpu::TextureFormat,
     /// Where a screenshot's frame is drawn when the swapchain cannot be read back.
     readback: readback::Readback,
     pub info: wgpu::AdapterInfo,
@@ -4637,6 +4644,9 @@ impl Renderer {
             hud,
             menu_blur: None,
             post_effects: None,
+            motion_blur: None,
+            motion_blur_settings: (0.0, 0.0),
+            motion_blur_view: wgpu::TextureFormat::Bgra8Unorm,
             readback: readback::Readback::default(),
             info,
             suspended: !drawable_size(size.width, size.height, max_side),
@@ -6259,6 +6269,11 @@ impl Renderer {
 
     pub fn frame_generation_share(&self) -> Option<f32> {
         self.frame_gen.made_share
+    }
+    /// Fenrir's motion blur for the next frames: `keep`, how much of the last frames stays
+    /// (0: off), and the sharp centre's radius in screen heights.
+    pub fn set_motion_blur(&mut self, keep: f32, centre: f32) {
+        self.motion_blur_settings = (keep.clamp(0.0, 0.97), centre.clamp(0.0, 1.0));
     }
     /// Frame generation on or off (FSR 3.1's frame interpolation).
     pub fn set_frame_generation(&mut self, on: bool) {
@@ -11055,6 +11070,7 @@ impl Renderer {
             hand_drawn: !pack_draws_hand,
             hand_view_proj,
         };
+        self.motion_blur_view = overlay_format;
         let readback =
             self.draw_overlay(&mut encoder, frame, &view_target, &target_texture, &overlay);
         if culling && let Some(cull) = &mut self.cull {
@@ -11412,6 +11428,26 @@ impl Renderer {
                 depth,
                 &frame.post_effects,
                 timing.as_mut(),
+            );
+        }
+        // Fenrir's motion blur: on the world's picture with the hand, before the tone curve.
+        if overlay.real
+            && !frame.title
+            && (self.motion_blur_settings.0 > 0.0 || self.motion_blur.is_some())
+        {
+            let device = &self.device;
+            let blur = self
+                .motion_blur
+                .get_or_insert_with(|| motion_blur::MotionBlur::new(device));
+            blur.settings = self.motion_blur_settings;
+            let view_format = self.motion_blur_view;
+            blur.draw(
+                &self.device,
+                &self.queue,
+                encoder,
+                target_texture,
+                view_target,
+                view_format,
             );
         }
         // The layered frame's light eases into the peak, before the camera overlays draw on it,

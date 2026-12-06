@@ -23,6 +23,12 @@ Options → Horizon Settings... → **PvP & HUD...**, first section **Fenrir**. 
 | Stream safe: shown coordinates (F3, targeted block and fluid, the HUD widget) move by a random offset (multiples of 128, 250 000 to 5 000 000, new each launch, scaled for the Nether); block models pick no position-based variant and plants don't shift (bamboo and pointed dripstone keep theirs) | off | StreamSafe Coords |
 | Ping Equalizer: `/pe add <ms>` (0–400) delays your packets, half out and half in; `/pe total <ms>` holds your ping at a target, measured with its own ping requests (median of 5, smoothed); `/pe off`, `/pe status`. Each change is said in public chat (blocked with chat on commands only); `ravenclawspingequalizer:control` lets a server turn it off, `state_query` is answered; off on every new server | on (off until a command) | Ravenclaw's Ping Equalizer |
 | Older servers: servers of 1.20.2 to 26.2 can be joined, their packets translated (Horizon's protocol adapter), the version read from the status ping | on | does what ViaFabricPlus does (no code from it) |
+| Motion blur: the last frames blend into each one (a half-float history after the post effects, before the tone curve; `gfx/motion_blur.rs`). Strength 5–95%, only while turning (with the turn speed for full blur), a sharp centre around the crosshair, and the same trail at any FPS | off | written for Fenrir |
+| 2D items: dropped items as their inventory picture, facing the camera, at 50–200% | off | written for Fenrir |
+| Fenrir mark: a wolf before your name over your head, and before players a server lists on `fenrir:users` (UUIDs; a VarInt count first). Fenrir sends `fenrir:hello` with its version on joining, for servers that want to know | on | written for Fenrir |
+| Name spoof: your own name swapped for another in every text on your screen (`/fenrir name <name>`, `/fenrir name off`) | off | written for Fenrir |
+| Steve skin: your own skin and cape show as Steve's on your screen | off | written for Fenrir |
+| Hide chat: the chat shows only while open | off | written for Fenrir |
 
 ## FPS-first settings
 

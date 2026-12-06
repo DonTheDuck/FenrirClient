@@ -2240,6 +2240,8 @@ impl HudBatch {
         world: bool,
         outline: Option<(u32, [f32; 2])>,
     ) -> f32 {
+        // Fenrir's name spoof swaps the player's own name first.
+        let text = crate::text::spoof::text(text);
         // StringDecomposer.iterateFormatted inside Font.drawInternal:
         // `§` codes inside a span restyle what follows and are not drawn.
         let text = text.resolved();

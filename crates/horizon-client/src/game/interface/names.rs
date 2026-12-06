@@ -25,7 +25,7 @@ pub(super) const NAME_TAG_UNIT: f32 = 0.025;
 /// team/score changes and native name hooks without keeping entity IDs alive.
 #[derive(Default)]
 pub(super) struct NameTagLayouts {
-    epoch: (u64, u64, bool),
+    epoch: (u64, u64, bool, u64),
     next: usize,
     lines: Vec<Option<NameTagLine>>,
 }
@@ -45,6 +45,7 @@ impl NameTagLayouts {
             atlas.revision,
             atlas.font.epoch(),
             horizon_client::lang::bidirectional(),
+            horizon_client::text::spoof::generation(),
         );
         if self.epoch != epoch {
             self.lines.clear();
@@ -296,7 +297,10 @@ impl Game<'_> {
             ) {
                 continue;
             }
-            let marks = self.hooks_name_marks(m, Some(m.id) == own_id);
+            let mut marks = self.hooks_name_marks(m, Some(m.id) == own_id);
+            if marks.mark.is_none() && player {
+                marks.mark = self.fenrir_name_mark(m, Some(m.id) == own_id);
+            }
             let at = match marks.top {
                 Some(top) => p + glam::DVec3::Y * cosmetic_lift(top, m.model_scale()),
                 None => p,

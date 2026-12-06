@@ -1951,3 +1951,126 @@ mod tests {
         assert!(text.spans[0].style.click.is_none());
     }
 }
+
+/// Fenrir's name spoof (`fenrir_name_spoof`): the player's own name shows as another on their
+/// screen, in every text the HUD draws and measures (name tags, chat, the player list,
+/// scoreboards). Only whole names are swapped, letter case ignored.
+pub mod spoof {
+    use super::{Span, Text};
+    use std::borrow::Cow;
+    use std::sync::RwLock;
+    use std::sync::atomic::{AtomicBool, Ordering};
+
+    static ON: AtomicBool = AtomicBool::new(false);
+    static GENERATION: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    static NAMES: RwLock<Option<(String, String)>> = RwLock::new(None);
+
+    /// `Some((real, shown))` swaps `real` for `shown` from now on; None stops.
+    pub fn set(names: Option<(String, String)>) {
+        let names = names.filter(|(real, shown)| !real.is_empty() && real != shown);
+        let mut held = NAMES
+            .write()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        if *held != names {
+            ON.store(names.is_some(), Ordering::Release);
+            *held = names;
+            GENERATION.fetch_add(1, Ordering::AcqRel);
+        }
+    }
+
+    /// Changes each time what is swapped does: layouts kept across frames start over.
+    pub fn generation() -> u64 {
+        GENERATION.load(Ordering::Acquire)
+    }
+
+    fn word(c: char) -> bool {
+        c.is_alphanumeric() || c == '_'
+    }
+
+    /// `s` with each whole `real` (any case) swapped; None when it holds none.
+    fn swap(s: &str, real: &str, shown: &str) -> Option<String> {
+        let lower = s.to_ascii_lowercase();
+        let needle = real.to_ascii_lowercase();
+        let mut out = String::new();
+        let mut last = 0;
+        let mut from = 0;
+        while let Some(i) = lower[from..].find(&needle).map(|i| i + from) {
+            let end = i + needle.len();
+            let before = s[..i].chars().next_back();
+            let after = s[end..].chars().next();
+            if !before.is_some_and(word) && !after.is_some_and(word) {
+                out.push_str(&s[last..i]);
+                out.push_str(shown);
+                last = end;
+            }
+            from = end;
+        }
+        (last > 0).then(|| {
+            out.push_str(&s[last..]);
+            out
+        })
+    }
+
+    /// `text` as the screen shows it.
+    pub fn text(text: &Text) -> Cow<'_, Text> {
+        if !ON.load(Ordering::Acquire) {
+            return Cow::Borrowed(text);
+        }
+        let held = NAMES
+            .read()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let Some((real, shown)) = held.as_ref() else {
+            return Cow::Borrowed(text);
+        };
+        if !text
+            .spans
+            .iter()
+            .any(|s| swap(&s.text, real, shown).is_some())
+        {
+            return Cow::Borrowed(text);
+        }
+        let spans: Vec<Span> = text
+            .spans
+            .iter()
+            .map(|s| match swap(&s.text, real, shown) {
+                Some(t) => s.with_text(t),
+                None => s.clone(),
+            })
+            .collect();
+        Cow::Owned(Text::from_spans(spans))
+    }
+
+    /// A plain string as the screen shows it.
+    pub fn str(s: &str) -> Cow<'_, str> {
+        if !ON.load(Ordering::Acquire) {
+            return Cow::Borrowed(s);
+        }
+        let held = NAMES
+            .read()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        match held.as_ref().and_then(|(real, shown)| swap(s, real, shown)) {
+            Some(t) => Cow::Owned(t),
+            None => Cow::Borrowed(s),
+        }
+    }
+
+    #[cfg(test)]
+    mod tests {
+        #[test]
+        fn only_whole_names_are_swapped() {
+            assert_eq!(
+                super::swap(
+                    "<commanderducko> hi CommanderDucko",
+                    "commanderducko",
+                    "Wolf"
+                )
+                .as_deref(),
+                Some("<Wolf> hi Wolf")
+            );
+            assert_eq!(
+                super::swap("commanderducko2 joined", "commanderducko", "Wolf"),
+                None
+            );
+        }
+    }
+}

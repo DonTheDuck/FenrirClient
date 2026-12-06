@@ -1683,7 +1683,8 @@ impl Game<'_> {
         self.ui.chat.search_prompt = focused && self.pvp.chat_search;
         // `ChatComponent`'s queue row: the messages Chat Delay holds back.
         self.ui.chat.queue = self.chat_queue_len();
-        if self.ui.hide_gui && !focused {
+        // Fenrir's Hide chat: only while the chat is open.
+        if (self.ui.hide_gui || self.settings.extras.pvp.fenrir.hide_chat) && !focused {
             return;
         }
         self.ui.chat.smooth = self.settings.extras.chat_animation;

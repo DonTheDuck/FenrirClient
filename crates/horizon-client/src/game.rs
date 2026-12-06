@@ -7885,6 +7885,11 @@ impl Game<'_> {
         consume: impl FnOnce(&mut Renderer, &Frame<'_>) -> Result<bool>,
     ) -> Result<bool> {
         self.begin_frame_draws();
+        // Fenrir's motion blur for this frame.
+        let (keep, centre) = self.fenrir_motion_blur();
+        if let Some(r) = self.renderer.as_mut() {
+            r.set_motion_blur(keep, centre);
+        }
         let prepare = spans::guard("prepare");
         let mut pr = spans::laps();
         // The window's GPU holds the atlas: its copy in memory is kept

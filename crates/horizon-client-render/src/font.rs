@@ -1186,6 +1186,7 @@ impl Font {
     }
     /// Font.width of plain text (legacy codes are formatting, not glyphs).
     pub fn width(&self, s: &str) -> f32 {
+        let s = &*crate::text::spoof::str(s);
         if s.contains('§') {
             return self.width_text(&Text::legacy(s));
         }
@@ -1198,6 +1199,7 @@ impl Font {
     /// Font.width of a component: `§` codes in the spans are formatting,
     /// not glyphs. Right-to-left text is measured as it is drawn, shaped.
     pub fn width_text(&self, t: &Text) -> f32 {
+        let t = crate::text::spoof::text(t);
         let t = t.resolved();
         crate::bidi::visual(&t)
             .chars()
