@@ -53,7 +53,7 @@ if ($LASTEXITCODE -ne 0) {
     if ($LASTEXITCODE -ne 0) { throw "Preparing resources failed. Play 26.3 once in the official launcher, and check JDK 25 is installed." }
 }
 
-# Keep test runs away from real player data (see CLAUDE.md, "Keep your runs away from real player data").
+# Keep test runs away from real player data.
 $env:HORIZON_HOME = Join-Path $scratch "home"
 $env:HORIZON_LAUNCHER_HOME = Join-Path $scratch "launcher"
 $env:HORIZON_LAUNCHER_NO_SELF_UPDATE = "1"

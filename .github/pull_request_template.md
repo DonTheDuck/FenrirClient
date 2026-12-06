@@ -50,6 +50,3 @@
 
 <!-- Please tick "Allow edits by maintainers": we push small fixups ourselves instead of a round trip.
      See CONTRIBUTING.md. -->
-
-<!-- Written with an AI agent? Last line: "🤖 Agent: <model> via <tool>: <what it did>." One sentence per model
-     (AGENTS.md, "Mark what an agent posts, once"). -->
