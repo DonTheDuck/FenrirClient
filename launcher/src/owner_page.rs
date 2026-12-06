@@ -9,7 +9,10 @@ impl Launcher {
     /// hasn't read it yet. The data question comes first.
     pub(crate) fn asking_owner(&self) -> bool {
         (!horizon_launcher::developer_offline::selected() || sign_in_preview())
-            && (self.owner == Some(false) || sign_in_preview())
+            && (self.owner == Some(false)
+                || sign_in_preview()
+                // Fenrir: the top bar's Sign in with Microsoft opens it too.
+                || self.owner_screen_open && self.sign_in.is_some())
             && (self.owner_screen_open || !self.settings.owner_notice_seen || sign_in_preview())
             && !self.asking_consent()
             && self.opening.is_none()

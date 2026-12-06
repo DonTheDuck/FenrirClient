@@ -1100,7 +1100,8 @@ impl Launcher {
                     })
                     .when(tight, |d| d.tooltip(ui::tip(tr("Sign in with Microsoft"))))
                     .on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
-                        this.start_sign_in();
+                        // Fenrir: the sign-in runs on its own screen, the code shown there.
+                        this.sign_in_to_play();
                         cx.notify();
                     })),
                 &t,
