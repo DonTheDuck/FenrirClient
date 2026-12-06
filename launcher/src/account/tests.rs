@@ -1146,9 +1146,9 @@ fn session_files_are_private_and_complete() {
 
 #[test]
 fn client_id_is_configuration() {
-    // The run-time variable overrides; empty means not configured.
+    // The run-time variable overrides; an empty one is ignored.
     std::env::set_var("HORIZON_MSA_CLIENT_ID", " ");
-    assert_eq!(client_id(), None);
+    assert!(client_id().is_some_and(|id| !id.trim().is_empty()));
     std::env::set_var(
         "HORIZON_MSA_CLIENT_ID",
         "00000000-1111-2222-3333-444444444444",
