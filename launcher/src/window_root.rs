@@ -55,11 +55,9 @@ impl Render for Backdrop {
             return back;
         };
         back = back.bg(b.side);
-        back = if b.sunset {
-            back.child(self.scene.clone())
-        } else {
-            back.child(self.sky.clone())
-        };
+        // Fenrir: every theme shows the space scene (`scenery/src/scene.rs`).
+        let _ = (b.sunset, &self.sky);
+        back = back.child(self.scene.clone());
         back.when(b.rains, |d| d.child(self.rain.clone()))
             .when(b.dim, |d| {
                 d.child(
