@@ -9314,6 +9314,9 @@ impl Game<'_> {
                         if self.screen == Screen::HudEditor {
                             self.hud_editor_drag();
                         }
+                        if self.screen == Screen::FenrirMenu {
+                            self.fenrir_menu_drag();
+                        }
                         if self.screen == Screen::WorldOptions {
                             self.world_options_drag();
                         }
@@ -9480,6 +9483,9 @@ impl Game<'_> {
                     }
                     if self.screen == Screen::HudEditor && d != 0.0 {
                         self.hud_editor_scroll(f64::from(d));
+                    }
+                    if self.screen == Screen::FenrirMenu && d != 0.0 {
+                        self.fenrir_menu_scroll(d);
                     }
                     if self.screen == Screen::Advancements {
                         self.advancements_scroll(scaled(raw_x) as f32, d);
@@ -9738,6 +9744,9 @@ impl Game<'_> {
                                 && matches!(button, MouseButton::Left | MouseButton::Right) =>
                         {
                             self.fenrir_menu_press(button == MouseButton::Right)
+                        }
+                        Screen::FenrirMenu if button == MouseButton::Left => {
+                            self.fenrir_menu_release()
                         }
                         Screen::ConfirmLink if pressed && button == MouseButton::Left => {
                             self.confirm_link_click()

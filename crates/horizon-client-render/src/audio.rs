@@ -2130,6 +2130,13 @@ impl Audio {
         self.play(event, at, volume, pitch);
         self.capture = capture;
     }
+    /// Any sound event as a UI sound (relative, unseeded): Fenrir's menu sounds.
+    pub fn play_ui(&mut self, event: &str, pitch: f32, volume: f32) {
+        self.play_instance(
+            SoundInstance::for_ui(event, pitch, volume, crate::random_source::create()),
+            false,
+        );
+    }
     /// `AbstractWidget.playButtonClickSound`: an unseeded, relative UI sound.
     pub fn play_button_click(&mut self) {
         self.play_instance(

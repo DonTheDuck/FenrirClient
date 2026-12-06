@@ -98,7 +98,7 @@ impl Game<'_> {
                 Screen::Mod => self.close_mod_screen(),
                 Screen::Studio => self.close_studio_screen(),
                 Screen::HudEditor => self.close_hud_editor(),
-                Screen::FenrirMenu => self.close_fenrir_menu(),
+                Screen::FenrirMenu => self.fenrir_menu_escape(),
             },
             // `checkHotbarKeyPressed`: the keys the controls bind to the off
             // hand and the hotbar slots, so a rebound key swaps instead of

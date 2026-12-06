@@ -2,7 +2,10 @@
 
 **Mod menu:** Right Shift in game opens a grid of tiles in three tabs (PvP, HUD, Visuals): a click
 turns a feature on or off, a right click opens its settings; buttons open the HUD editor and all
-settings (`crates/horizon-client/src/game/interface/fenrir_menu.rs`). Settings and the HUD editor opened
+settings (`crates/horizon-client/src/game/interface/fenrir_menu.rs`): a glass panel with the
+categories down the side and a card per mod, each with its switch and a gear that slides in that mod's own
+settings (switches, sliders, choices). It fades and rises in, cards stagger in, hovered things glow, and
+soft sounds answer hovers, switches and page turns. Escape steps back a page. Settings and the HUD editor opened
 from the menu go back to it when closed. Number settings are sliders.
 
 Options → Horizon Settings... → **PvP & HUD...**, first section **Fenrir**. Stored in
