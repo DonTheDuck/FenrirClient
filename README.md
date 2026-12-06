@@ -46,6 +46,7 @@ FPS, clicks per second, keystrokes, armour durability, potion effects, coordinat
 - Custom block outline and hit colour
 - **Motion blur:** strength, only while turning, a sharp area around the crosshair, the same at any FPS
 - **2D items:** dropped items as flat icons
+- **Food & saturation:** saturation on the hunger bar, a preview of what held food restores, food values in tooltips
 - Fullbright, clear water and lava, lower fire, shield and totem size, enchantment glint colour
 - Enchantment levels as numbers, client-side time of day and weather
 
@@ -63,7 +64,7 @@ Timestamps, compact chat, click to copy, Ctrl+F search, and **Hide chat** until 
 
 - Microsoft sign-in through the Fenrir Launcher
 - Join servers from 1.20.2 to 26.2 as well as 26.3
-- The Fenrir wolf before Fenrir players' names, on servers that support it (`fenrir:users`, see [docs/fenrir.md](docs/fenrir.md))
+- The Fenrir wolf before Fenrir players' names, on servers that run the Fenrir mark plugin (see [docs/fenrir-mark.md](docs/fenrir-mark.md))
 
 ## Install
 

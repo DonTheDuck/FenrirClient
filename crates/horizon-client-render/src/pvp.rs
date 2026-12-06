@@ -853,6 +853,12 @@ pub struct Fenrir {
     pub blur_sharp_centre: u8,
     /// The trail lasts the same time at any frame rate.
     pub blur_steady: bool,
+    /// Food info, as AppleSkin shows it: saturation on the hunger bar, what held food would
+    /// restore, and food values in tooltips.
+    pub food_info: bool,
+    pub food_saturation: bool,
+    pub food_preview: bool,
+    pub food_tooltip: bool,
 }
 impl Default for Fenrir {
     fn default() -> Self {
@@ -888,6 +894,10 @@ impl Default for Fenrir {
             blur_turn_speed: 6,
             blur_sharp_centre: 0,
             blur_steady: true,
+            food_info: true,
+            food_saturation: true,
+            food_preview: true,
+            food_tooltip: true,
         }
     }
 }
@@ -1147,6 +1157,10 @@ impl Pvp {
                     num(value, BLUR_SHARP_CENTRES, self.fenrir.blur_sharp_centre)
             }
             "fenrirBlurSteady" => f_set(&mut self.fenrir.blur_steady, value),
+            "fenrirFoodInfo" => f_set(&mut self.fenrir.food_info, value),
+            "fenrirFoodSaturation" => f_set(&mut self.fenrir.food_saturation, value),
+            "fenrirFoodPreview" => f_set(&mut self.fenrir.food_preview, value),
+            "fenrirFoodTooltip" => f_set(&mut self.fenrir.food_tooltip, value),
             "viewTime" => {
                 t.time = match value {
                     "off" => None,
@@ -1329,6 +1343,11 @@ impl Pvp {
             f.blur_turn_speed,
             f.blur_sharp_centre,
             f.blur_steady,
+        );
+        let _ = write!(
+            out,
+            "fenrirFoodInfo:{}\nfenrirFoodSaturation:{}\nfenrirFoodPreview:{}\nfenrirFoodTooltip:{}\n",
+            f.food_info, f.food_saturation, f.food_preview, f.food_tooltip,
         );
     }
 }
@@ -1528,6 +1547,14 @@ opts! {
         "A circle in the middle of the screen that stays sharp, around the crosshair: its size in percent of the screen.";
     FenrirBlurSteady, "fenrir_blur_steady", "Same at any FPS",
         "The trail lasts the same time at any frame rate. Off, it blends a fixed share each frame, shorter at high FPS.";
+    FenrirFoodInfo, "fenrir_food_info", "Food & saturation",
+        "Food info as AppleSkin shows it: your saturation on the hunger bar, what the food in your hand would restore, and food values in tooltips.";
+    FenrirFoodSaturation, "fenrir_food_saturation", "Saturation on the bar",
+        "A gold edge on the hunger icons for the saturation you have, which goes before your hunger does.";
+    FenrirFoodPreview, "fenrir_food_preview", "Held food preview",
+        "Holding food, the hunger and saturation it would restore pulse on the bar.";
+    FenrirFoodTooltip, "fenrir_food_tooltip", "Food in tooltips",
+        "A food's hunger and saturation under its name in tooltips.";
     FenrirOlderServers, "fenrir_older_servers", "Older servers",
         "Join servers of older releases too (1.20.2 to 26.2), their packets translated as ViaFabricPlus does. The version is found from the server's status.";
     FenrirPingEqualizer, "fenrir_ping_equalizer", "Ping Equalizer",
@@ -1571,6 +1598,10 @@ pub fn rows() -> Vec<Result<Opt, &'static str>> {
             FenrirBlurTurnSpeed,
             FenrirBlurSharpCentre,
             FenrirBlurSteady,
+            FenrirFoodInfo,
+            FenrirFoodSaturation,
+            FenrirFoodPreview,
+            FenrirFoodTooltip,
         ]
         .map(Ok),
     );
@@ -1690,7 +1721,9 @@ impl Opt {
             | FenrirHideChat
             | FenrirNameMark
             | FenrirFlatItems
-            | FenrirMotionBlur => None,
+            | FenrirMotionBlur
+            | FenrirFoodInfo => None,
+            FenrirFoodSaturation | FenrirFoodPreview | FenrirFoodTooltip => Some(FenrirFoodInfo),
             FenrirFlatItemSize => Some(FenrirFlatItems),
             FenrirBlurStrength
             | FenrirBlurTurning
@@ -1769,6 +1802,10 @@ impl Opt {
             Opt::FenrirMotionBlur => p.fenrir.motion_blur,
             Opt::FenrirBlurTurning => p.fenrir.blur_turning,
             Opt::FenrirBlurSteady => p.fenrir.blur_steady,
+            Opt::FenrirFoodInfo => p.fenrir.food_info,
+            Opt::FenrirFoodSaturation => p.fenrir.food_saturation,
+            Opt::FenrirFoodPreview => p.fenrir.food_preview,
+            Opt::FenrirFoodTooltip => p.fenrir.food_tooltip,
             _ => return None,
         })
     }
@@ -2086,6 +2123,10 @@ impl Opt {
             Opt::FenrirMotionBlur => p.fenrir.motion_blur = !p.fenrir.motion_blur,
             Opt::FenrirBlurTurning => p.fenrir.blur_turning = !p.fenrir.blur_turning,
             Opt::FenrirBlurSteady => p.fenrir.blur_steady = !p.fenrir.blur_steady,
+            Opt::FenrirFoodInfo => p.fenrir.food_info = !p.fenrir.food_info,
+            Opt::FenrirFoodSaturation => p.fenrir.food_saturation = !p.fenrir.food_saturation,
+            Opt::FenrirFoodPreview => p.fenrir.food_preview = !p.fenrir.food_preview,
+            Opt::FenrirFoodTooltip => p.fenrir.food_tooltip = !p.fenrir.food_tooltip,
             Opt::FenrirFlatItemSize
             | Opt::FenrirBlurStrength
             | Opt::FenrirBlurTurnSpeed

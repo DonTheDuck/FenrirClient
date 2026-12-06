@@ -1,0 +1,5 @@
+name: FenrirMark
+version: 0.1.0
+main: dev.fenrirclient.mark.FenrirMarkPlugin
+api-version: "1.21"
+description: Shows the Fenrir wolf before the names of players who use Fenrir Client.

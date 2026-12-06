@@ -1536,13 +1536,18 @@ impl Game<'_> {
         nested: bool,
         creative: bool,
     ) -> Vec<(horizon_client::text::Text, u32)> {
-        self.build_stack_tooltip_lines(
+        let mut lines = self.build_stack_tooltip_lines(
             stack,
             nested,
             creative,
             self.options_advanced_tooltips(),
             true,
-        )
+        );
+        // Fenrir's food info: a food's values under its name.
+        if !nested && let Some(line) = self.food_info_tooltip(stack) {
+            lines.insert(1.min(lines.len()), line);
+        }
+        lines
     }
 
     #[allow(clippy::needless_question_mark)] // TODO(arismoko/horizon#2273)
