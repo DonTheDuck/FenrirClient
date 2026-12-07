@@ -622,6 +622,11 @@ impl Game<'_> {
         };
         match &title.mode {
             Mode::Main => json!({ "mode": "main", "worlds": worlds() }),
+            Mode::Accounts { accounts, status, .. } => json!({
+                "mode": "fenrir-accounts",
+                "accounts": accounts.iter().map(|a| json!({ "name": a.name, "current": a.current })).collect::<Vec<_>>(),
+                "status": status,
+            }),
             Mode::Select {
                 worlds: list,
                 selected,

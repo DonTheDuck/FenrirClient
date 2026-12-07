@@ -2064,15 +2064,31 @@ fn account_command(action: AccountCmd, as_json: bool) -> Result<(), String> {
             let client_id = account::client_id().ok_or(account::NOT_CONFIGURED)?;
             let ep = account::Endpoints::live();
             let code = account::device_code(&ep, &client_id)?;
-            eprintln!(
-                "To sign in, open {} in a browser and enter the code {}",
-                code.verification_uri, code.user_code
-            );
+            // `--json`: one line per step, so a game waiting on it (Fenrir's account switcher)
+            // can show the code before the sign-in finishes.
+            if as_json {
+                println!(
+                    "{}",
+                    serde_json::json!({ "link": code.verification_uri, "code": code.user_code })
+                );
+            } else {
+                eprintln!(
+                    "To sign in, open {} in a browser and enter the code {}",
+                    code.verification_uri, code.user_code
+                );
+            }
             let ms = account::wait_for_sign_in(&ep, &client_id, &code, &|| false)?;
             let (signed_in, secrets) = account::finish_sign_in(&ep, ms)?;
             accounts.add(account::store(), signed_in.clone(), &secrets)?;
             accounts.save()?;
-            println!("Signed in as {}.", signed_in.name);
+            if as_json {
+                println!(
+                    "{}",
+                    serde_json::json!({ "signed_in": signed_in.uuid, "name": signed_in.name })
+                );
+            } else {
+                println!("Signed in as {}.", signed_in.name);
+            }
             if let Some(said) = account::no_keychain() {
                 eprintln!("{said}");
             }

@@ -39,6 +39,22 @@ impl Game<'_> {
                 self.open_options_at(true, horizon_client::options_ui::Page::Credits)
             }
             Action::Mods => self.open_options_at(true, horizon_client::options_ui::Page::Mods),
+            // Fenrir's account switcher (`title/fenrir_accounts.rs`).
+            Action::Accounts => {
+                if let Some(title) = self.title.as_mut() {
+                    title.accounts_load();
+                }
+            }
+            Action::SwitchAccount(uuid) => {
+                if let Some(title) = self.title.as_mut() {
+                    title.accounts_switch(uuid);
+                }
+            }
+            Action::AddAccount => {
+                if let Some(title) = self.title.as_mut() {
+                    title.accounts_add();
+                }
+            }
             Action::OpenUri(uri) => packs::open_uri(&uri),
             Action::CopyText(text) => {
                 use horizon_client::clipboard::Clipboard;

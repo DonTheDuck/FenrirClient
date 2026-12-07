@@ -307,6 +307,7 @@ impl Title {
         self.poll_realms();
         self.poll_onboarding(std::time::Instant::now());
         self.poll_account();
+        self.poll_accounts();
         self.poll_optimize();
         if !self.backup_shown.get() {
             return;

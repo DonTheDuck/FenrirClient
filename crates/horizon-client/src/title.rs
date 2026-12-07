@@ -24,6 +24,7 @@ mod buffet;
 mod confirm_experiments;
 mod create_world;
 mod draw;
+mod fenrir_accounts;
 mod edit_world;
 mod experiments;
 mod flat;
@@ -350,6 +351,16 @@ pub enum Mode {
         world: WorldEntry,
         success: bool,
     },
+    /// Fenrir's account switcher: the launcher's accounts, and adding one.
+    Accounts {
+        accounts: Vec<AccountEntry>,
+        /// What is happening: loading, the sign-in code, what went wrong.
+        status: String,
+        /// The Microsoft page and the code while a sign-in waits for it.
+        link: Option<(String, String)>,
+        /// A request is running: the buttons wait.
+        busy: bool,
+    },
     Error {
         message: String,
         return_to: Box<Mode>,
@@ -394,9 +405,33 @@ pub enum Mode {
     /// `BanNoticeScreens`: a ConfirmLinkScreen `Gui.addInitialScreens` queued.
     BanNotice(crate::ban_notice::Notice),
 }
+/// An account the launcher holds, as the account switcher lists it.
+#[derive(Clone, Debug, PartialEq)]
+pub struct AccountEntry {
+    pub name: String,
+    /// Without dashes, as the launcher writes it.
+    pub uuid: String,
+    /// The one this game plays as.
+    pub current: bool,
+}
+/// The account switcher's buttons: the accounts from this id, then Add and Done.
+pub const ACCOUNT_FIRST: u8 = 100;
+pub const ACCOUNT_MAX: usize = 8;
+pub const ACCOUNT_ADD: u8 = 120;
+pub const ACCOUNT_DONE: u8 = 121;
+pub const ACCOUNT_LINK: u8 = 122;
+pub const ACCOUNT_COPY: u8 = 123;
+/// The title's account button (Fenrir).
+pub const ACCOUNT_BUTTON: u8 = 220;
 #[derive(Clone, Debug, PartialEq)]
 pub enum Action {
     None,
+    /// Fenrir: the account switcher opened; the game asks the launcher for the accounts.
+    Accounts,
+    /// Fenrir: play as this account (its UUID).
+    SwitchAccount(String),
+    /// Fenrir: sign another Microsoft account in.
+    AddAccount,
     Quit,
     Options,
     Accessibility,
@@ -474,6 +509,8 @@ pub struct Title {
     ban_buttons: Cell<[(f32, f32); 3]>,
     backup: Option<mpsc::Receiver<Result<(PathBuf, u64), String>>>,
     backup_shown: Cell<bool>,
+    /// The account switcher's request to the launcher, while one runs (`fenrir_accounts.rs`).
+    accounts_rx: Option<std::sync::mpsc::Receiver<fenrir_accounts::AccountEvent>>,
     /// The backup a `BackupBeforeUpgrade` asked for opens its world when done; whether it
     /// was the question about customized or experimental settings, the last one asked.
     backup_then_open: Option<bool>,
@@ -796,6 +833,7 @@ impl Mode {
     pub fn id(&self) -> &'static str {
         match self {
             Self::Main => "title",
+            Self::Accounts { .. } => "fenrir_accounts",
             Self::Realms(_) => "realms",
             Self::Select { .. } => "world_select",
             Self::Create { .. } => "world_create",
@@ -917,6 +955,7 @@ impl Title {
             ban_buttons: Cell::new([(0.0, 0.0); 3]),
             backup: None,
             backup_shown: Cell::new(false),
+            accounts_rx: None,
             backup_then_open: None,
             open_after_mods_backup: false,
             optimize_after_backup: None,
@@ -2142,6 +2181,10 @@ Would you like to enable the Narrator or visit the Accessibility Settings?",
                     join(&[&get("recover_world.done.title", "Recovery done"), &message]),
                 )
             }
+            Mode::Accounts { status, .. } => ScreenInfo::new(
+                "fenrir_accounts",
+                join(&[&get("horizon.fenrir.accounts.title", "Accounts"), status]),
+            ),
             Mode::Error { message, alert, .. } => {
                 let title = match alert {
                     Some(Alert::Incompatible) => {
@@ -2570,6 +2613,34 @@ Would you like to enable the Narrator or visit the Accessibility Settings?",
             (Mode::Onboarding(_), Some(onboarding::CONTINUE)) => {
                 self.onboarding_close();
                 Action::None
+            }
+            (Mode::Main, Some(ACCOUNT_BUTTON)) => {
+                self.set_mode(Mode::Accounts {
+                    accounts: Vec::new(),
+                    status: lang::get_or("horizon.fenrir.accounts.loading", "Loading accounts…"),
+                    link: None,
+                    busy: true,
+                });
+                Action::Accounts
+            }
+            (Mode::Accounts { .. }, Some(ACCOUNT_DONE)) => {
+                self.set_mode(Mode::Main);
+                Action::None
+            }
+            (Mode::Accounts { link: Some((link, _)), .. }, Some(ACCOUNT_LINK)) => {
+                Action::OpenUri(link.clone())
+            }
+            (Mode::Accounts { link: Some((_, code)), .. }, Some(ACCOUNT_COPY)) => {
+                Action::CopyText(code.clone())
+            }
+            (Mode::Accounts { .. }, Some(ACCOUNT_ADD)) => Action::AddAccount,
+            (Mode::Accounts { accounts, .. }, Some(id))
+                if (ACCOUNT_FIRST..ACCOUNT_FIRST + ACCOUNT_MAX as u8).contains(&id) =>
+            {
+                match accounts.get(usize::from(id - ACCOUNT_FIRST)) {
+                    Some(a) if !a.current => Action::SwitchAccount(a.uuid.clone()),
+                    _ => Action::None,
+                }
             }
             (Mode::Main, Some(3)) => Action::Options,
             (Mode::Main, Some(7)) => Action::Accessibility,
@@ -3775,6 +3846,7 @@ Would you like to enable the Narrator or visit the Accessibility Settings?",
                 self.back_from_world(&folder);
             }
             Mode::Error { return_to, .. } => self.set_mode(*return_to.clone()),
+            Mode::Accounts { .. } => self.set_mode(Mode::Main),
             Mode::CreateFlat { .. } => {
                 if matches!(&self.mode, Mode::CreateFlat { flat, .. } if flat.page == flat::Page::Presets)
                 {

@@ -5,7 +5,7 @@
 //! process's memory: it is never logged, printed or written anywhere.
 use std::{
     path::Path,
-    sync::{Arc, Mutex, OnceLock},
+    sync::{Arc, Mutex},
     time::{Duration, SystemTime},
 };
 
@@ -123,14 +123,23 @@ impl AuthSession {
     }
 }
 
-static CURRENT: OnceLock<Arc<AuthSession>> = OnceLock::new();
+static CURRENT: std::sync::RwLock<Option<Arc<AuthSession>>> = std::sync::RwLock::new(None);
+static GENERATION: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 
-/// The account this game was started with (set once at start).
+/// The account this game plays as: the one it was started with, or the one Fenrir's account
+/// switcher changed to.
 pub fn set_current(session: AuthSession) {
-    let _ = CURRENT.set(Arc::new(session));
+    if let Ok(mut current) = CURRENT.write() {
+        *current = Some(Arc::new(session));
+        GENERATION.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    }
 }
 pub fn current() -> Option<Arc<AuthSession>> {
-    CURRENT.get().cloned()
+    CURRENT.read().ok().and_then(|c| c.clone())
+}
+/// Changes each time the account changes: what holds a session of its own starts again.
+pub fn generation() -> u64 {
+    GENERATION.load(std::sync::atomic::Ordering::Relaxed)
 }
 
 /// Why joining a server through the session service failed, like the

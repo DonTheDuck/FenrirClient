@@ -769,6 +769,14 @@ impl Game<'_> {
             title.poll_backup();
             title.take_pending_toast()
         });
+        // Fenrir's account switcher changed who plays: the name follows.
+        if self.title.is_some()
+            && let Some(session) = horizon_client::auth::current()
+            && self.options.player_name.as_deref() != Some(session.name.as_str())
+            && !self.options.split_guest
+        {
+            self.options.player_name = Some(session.name.clone());
+        }
         if let Some(toast) = pending.and_then(|toast| self.add_system_toast(toast))
             && let Some(title) = self.title.as_mut()
         {

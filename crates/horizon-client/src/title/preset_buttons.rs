@@ -94,6 +94,68 @@ impl Title {
                     button.icon = Some((icon, 15.0));
                     buttons.push(button);
                 }
+                // Fenrir: the account switcher, top left, naming who plays.
+                let who = crate::auth::current().map_or_else(
+                    || lang::get_or("horizon.fenrir.accounts.none", "Not signed in"),
+                    |s| s.name.clone(),
+                );
+                buttons.push(b(4.0, 4.0, 120.0, &who, true, ACCOUNT_BUTTON));
+                buttons
+            }
+            Mode::Accounts {
+                accounts,
+                link,
+                busy,
+                ..
+            } => {
+                let cx = (w / 2.0).floor();
+                let mut y = 44.0;
+                let mut buttons = Vec::new();
+                for (i, a) in accounts.iter().take(ACCOUNT_MAX).enumerate() {
+                    let label = if a.current {
+                        format!("\u{2714} {}", a.name)
+                    } else {
+                        a.name.clone()
+                    };
+                    buttons.push(b(cx - 100.0, y, 200.0, &label, !busy && !a.current, ACCOUNT_FIRST + i as u8));
+                    y += 24.0;
+                }
+                y += 8.0;
+                if link.is_some() {
+                    buttons.push(b(
+                        cx - 100.0,
+                        y,
+                        98.0,
+                        &lang::get_or("horizon.fenrir.accounts.open_link", "Open page"),
+                        true,
+                        ACCOUNT_LINK,
+                    ));
+                    buttons.push(b(
+                        cx + 2.0,
+                        y,
+                        98.0,
+                        &lang::get_or("horizon.fenrir.accounts.copy_code", "Copy code"),
+                        true,
+                        ACCOUNT_COPY,
+                    ));
+                    y += 24.0;
+                }
+                buttons.push(b(
+                    cx - 100.0,
+                    y,
+                    98.0,
+                    &lang::get_or("horizon.fenrir.accounts.add", "Add account"),
+                    !busy && accounts.len() < ACCOUNT_MAX,
+                    ACCOUNT_ADD,
+                ));
+                buttons.push(b(
+                    cx + 2.0,
+                    y,
+                    98.0,
+                    &lang::get_or("gui.done", "Done"),
+                    true,
+                    ACCOUNT_DONE,
+                ));
                 buttons
             }
             Mode::Select { worlds, selected } => {

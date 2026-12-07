@@ -35,6 +35,8 @@ pub(in crate::game) struct Presence {
     asked: HashMap<u128, Instant>,
     last_check_in: Option<(Instant, bool)>,
     last_lookup: Option<Instant>,
+    /// The account the thread signed in as (`auth::generation`).
+    generation: u64,
 }
 
 impl Presence {
@@ -44,9 +46,15 @@ impl Presence {
     }
 
     fn start(&mut self) -> bool {
-        if self.asks.is_some() {
+        let generation = horizon_client::auth::generation();
+        if self.asks.is_some() && self.generation == generation {
             return true;
         }
+        // Another account: a new thread signs it in, and what the old one knew goes.
+        *self = Self {
+            generation,
+            ..Self::default()
+        };
         let Some(session) = horizon_client::auth::current() else {
             return false;
         };
