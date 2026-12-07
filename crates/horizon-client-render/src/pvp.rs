@@ -845,6 +845,9 @@ pub struct Fenrir {
     pub show_me: bool,
     /// Dropped items as flat pictures facing you, as in the inventory.
     pub flat_items: bool,
+    /// The FPS drop tracker (temporary): slow frames written down with what they spent their time
+    /// in (`fenrir_lag.rs`).
+    pub lag_tracker: bool,
     /// Their size, in percent.
     pub flat_item_size: u8,
     /// Motion blur: the last frames blend into this one.
@@ -867,6 +870,9 @@ pub struct Fenrir {
     pub zoom_scroll: bool,
     /// The mouse turns slower while zoomed, in step with the zoom.
     pub zoom_slow_turn: bool,
+    /// The key held to zoom: a key's name (`key.keyboard.c`) or a side mouse button
+    /// (`key.mouse.4`, `key.mouse.5`).
+    pub zoom_key: &'static str,
     /// The trail lasts the same time at any frame rate.
     pub blur_steady: bool,
     /// Food info, as AppleSkin shows it: saturation on the hunger bar, what held food would
@@ -906,6 +912,7 @@ impl Default for Fenrir {
             name_mark: true,
             show_me: true,
             flat_items: false,
+            lag_tracker: true,
             flat_item_size: 100,
             motion_blur: false,
             blur_strength: 50,
@@ -917,6 +924,7 @@ impl Default for Fenrir {
             zoom_smooth: true,
             zoom_scroll: true,
             zoom_slow_turn: true,
+            zoom_key: ZOOM_KEY_DEFAULT,
             blur_steady: true,
             food_info: true,
             food_saturation: true,
@@ -999,6 +1007,31 @@ pub const BLUR_TURN_SPEEDS: (u8, u8) = (1, 30);
 pub const BLUR_SHARP_CENTRES: (u8, u8) = (0, 100);
 /// Zoom levels, times closer.
 pub const ZOOM_LEVELS: (u8, u8) = (2, 10);
+/// Zoom's key unless changed: C, as OptiFine's and Lunar's.
+pub const ZOOM_KEY_DEFAULT: &str = "key.keyboard.c";
+/// A key or side mouse button's name as Zoom keeps it, if it is one.
+pub fn zoom_key_name(name: &str) -> Option<&'static str> {
+    match name {
+        "key.mouse.4" => Some("key.mouse.4"),
+        "key.mouse.5" => Some("key.mouse.5"),
+        _ => crate::keybinds::key_code(name).and_then(crate::keybinds::key_name),
+    }
+}
+/// How Zoom's key shows: "C", "Left Alt", "Mouse 4".
+pub fn zoom_key_label(name: &str) -> String {
+    if let Some(n) = name.strip_prefix("key.mouse.") {
+        return format!("Mouse {n}");
+    }
+    name.trim_start_matches("key.keyboard.")
+        .split('.')
+        .map(|w| {
+            let mut c = w.chars();
+            c.next()
+                .map_or_else(String::new, |f| f.to_uppercase().chain(c).collect())
+        })
+        .collect::<Vec<_>>()
+        .join(" ")
+}
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Pvp {
@@ -1204,6 +1237,7 @@ impl Pvp {
             "fenrirNameMark" => f_set(&mut self.fenrir.name_mark, value),
             "fenrirShowMe" => f_set(&mut self.fenrir.show_me, value),
             "fenrirFlatItems" => f_set(&mut self.fenrir.flat_items, value),
+            "fenrirLagTracker" => f_set(&mut self.fenrir.lag_tracker, value),
             "fenrirFlatItemSize" => {
                 self.fenrir.flat_item_size = num(value, FLAT_ITEM_SIZES, self.fenrir.flat_item_size)
             }
@@ -1228,6 +1262,11 @@ impl Pvp {
             "fenrirZoomSmooth" => f_set(&mut self.fenrir.zoom_smooth, value),
             "fenrirZoomScroll" => f_set(&mut self.fenrir.zoom_scroll, value),
             "fenrirZoomSlowTurn" => f_set(&mut self.fenrir.zoom_slow_turn, value),
+            "fenrirZoomKey" => {
+                if let Some(key) = zoom_key_name(value) {
+                    self.fenrir.zoom_key = key;
+                }
+            }
             "fenrirFoodInfo" => f_set(&mut self.fenrir.food_info, value),
             "fenrirFoodSaturation" => f_set(&mut self.fenrir.food_saturation, value),
             "fenrirFoodPreview" => f_set(&mut self.fenrir.food_preview, value),
@@ -1417,7 +1456,7 @@ impl Pvp {
         );
         let _ = write!(
             out,
-            "fenrirFoodInfo:{}\nfenrirFoodSaturation:{}\nfenrirFoodPreview:{}\nfenrirFoodTooltip:{}\nfenrirShowMe:{}\nfenrirBrand:{}\nfenrirOwnNametag:{}\nfenrirZoom:{}\nfenrirZoomLevel:{}\nfenrirZoomSmooth:{}\nfenrirZoomScroll:{}\nfenrirZoomSlowTurn:{}\n",
+            "fenrirFoodInfo:{}\nfenrirFoodSaturation:{}\nfenrirFoodPreview:{}\nfenrirFoodTooltip:{}\nfenrirShowMe:{}\nfenrirBrand:{}\nfenrirOwnNametag:{}\nfenrirZoom:{}\nfenrirZoomLevel:{}\nfenrirZoomSmooth:{}\nfenrirZoomScroll:{}\nfenrirZoomSlowTurn:{}\nfenrirZoomKey:{}\nfenrirLagTracker:{}\n",
             f.food_info,
             f.food_saturation,
             f.food_preview,
@@ -1430,6 +1469,8 @@ impl Pvp {
             f.zoom_smooth,
             f.zoom_scroll,
             f.zoom_slow_turn,
+            f.zoom_key,
+            f.lag_tracker,
         );
     }
 }
@@ -1616,6 +1657,8 @@ opts! {
         "The Fenrir wolf before the names of players who use Fenrir, over their heads and in the player list.";
     FenrirShowMe, "fenrir_show_me", "Show me as Fenrir",
         "Other Fenrir players see the wolf before your name. While you play, Fenrir tells its service your Minecraft ID and when you last played, nothing else.";
+    FenrirLagTracker, "fenrir_lag_tracker", "FPS drop tracker",
+        "Writes down every sudden FPS drop and what caused it, in fenrir/fps-drops.txt in the game folder. /fenrir lag shows the latest.";
     FenrirFlatItems, "fenrir_flat_items", "2D items",
         "Dropped items show as flat pictures facing you, as in the inventory, instead of spinning models.";
     FenrirFlatItemSize, "fenrir_flat_item_size", "2D item size", "How big dropped items show.";
@@ -1630,7 +1673,9 @@ opts! {
     FenrirBlurSharpCentre, "fenrir_blur_sharp_centre", "Sharp centre",
         "A circle in the middle of the screen that stays sharp, around the crosshair: its size in percent of the screen.";
     FenrirZoom, "fenrir_zoom", "Zoom",
-        "Hold C to look closer, as with a spyglass.";
+        "Hold the zoom key (C unless changed) to look closer, as with a spyglass.";
+    FenrirZoomKey, "fenrir_zoom_key", "Zoom key",
+        "The key held to zoom. Click it, then press a key or a side mouse button (Esc keeps the old one).";
     FenrirZoomLevel, "fenrir_zoom_level", "How close",
         "How many times closer the zoom brings things.";
     FenrirZoomSmooth, "fenrir_zoom_smooth", "Smooth",
@@ -1692,6 +1737,7 @@ pub fn rows() -> Vec<Result<Opt, &'static str>> {
             FenrirNameMark,
             FenrirShowMe,
             FenrirFlatItems,
+            FenrirLagTracker,
             FenrirFlatItemSize,
             FenrirMotionBlur,
             FenrirBlurStrength,
@@ -1700,6 +1746,7 @@ pub fn rows() -> Vec<Result<Opt, &'static str>> {
             FenrirBlurSharpCentre,
             FenrirBlurSteady,
             FenrirZoom,
+            FenrirZoomKey,
             FenrirZoomLevel,
             FenrirZoomSmooth,
             FenrirZoomScroll,
@@ -1837,9 +1884,8 @@ impl Opt {
             | FenrirBlurTurnSpeed
             | FenrirBlurSharpCentre
             | FenrirBlurSteady => Some(FenrirMotionBlur),
-            FenrirZoomLevel | FenrirZoomSmooth | FenrirZoomScroll | FenrirZoomSlowTurn => {
-                Some(FenrirZoom)
-            }
+            FenrirZoomKey | FenrirZoomLevel | FenrirZoomSmooth | FenrirZoomScroll
+            | FenrirZoomSlowTurn => Some(FenrirZoom),
             FenrirCrystalLinger | FenrirCrystalLingerFrom | FenrirCrystalConfirm => {
                 Some(FenrirCrystalOptimizer)
             }
@@ -1912,6 +1958,7 @@ impl Opt {
             Opt::FenrirNameMark => p.fenrir.name_mark,
             Opt::FenrirShowMe => p.fenrir.show_me,
             Opt::FenrirFlatItems => p.fenrir.flat_items,
+            Opt::FenrirLagTracker => p.fenrir.lag_tracker,
             Opt::FenrirMotionBlur => p.fenrir.motion_blur,
             Opt::FenrirZoom => p.fenrir.zoom,
             Opt::FenrirZoomSmooth => p.fenrir.zoom_smooth,
@@ -1993,6 +2040,7 @@ impl Opt {
             Opt::FenrirHitboxRange => format!("{}", p.fenrir.hitbox_range),
             Opt::FenrirFlatItemSize => format!("{}%", p.fenrir.flat_item_size),
             Opt::FenrirZoomLevel => format!("{}x", p.fenrir.zoom_level),
+            Opt::FenrirZoomKey => zoom_key_label(p.fenrir.zoom_key),
             Opt::FenrirBlurStrength => format!("{}%", p.fenrir.blur_strength),
             Opt::FenrirBlurTurnSpeed => format!("{}°", p.fenrir.blur_turn_speed),
             Opt::FenrirBlurSharpCentre => match p.fenrir.blur_sharp_centre {
@@ -2246,6 +2294,7 @@ impl Opt {
             Opt::FenrirNameMark => p.fenrir.name_mark = !p.fenrir.name_mark,
             Opt::FenrirShowMe => p.fenrir.show_me = !p.fenrir.show_me,
             Opt::FenrirFlatItems => p.fenrir.flat_items = !p.fenrir.flat_items,
+            Opt::FenrirLagTracker => p.fenrir.lag_tracker = !p.fenrir.lag_tracker,
             Opt::FenrirMotionBlur => p.fenrir.motion_blur = !p.fenrir.motion_blur,
             Opt::FenrirBlurTurning => p.fenrir.blur_turning = !p.fenrir.blur_turning,
             Opt::FenrirBlurSteady => p.fenrir.blur_steady = !p.fenrir.blur_steady,
@@ -2259,6 +2308,8 @@ impl Opt {
             | Opt::FenrirBlurSharpCentre
             | Opt::FenrirZoomLevel => self.step_number(p, back),
             Opt::FenrirZoom => p.fenrir.zoom = !p.fenrir.zoom,
+            // Set by pressing a key in the mod menu (`fenrir_menu.rs`), not by stepping.
+            Opt::FenrirZoomKey => {}
             Opt::FenrirZoomSmooth => p.fenrir.zoom_smooth = !p.fenrir.zoom_smooth,
             Opt::FenrirZoomScroll => p.fenrir.zoom_scroll = !p.fenrir.zoom_scroll,
             Opt::FenrirZoomSlowTurn => p.fenrir.zoom_slow_turn = !p.fenrir.zoom_slow_turn,

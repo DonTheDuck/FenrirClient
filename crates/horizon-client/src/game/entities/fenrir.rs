@@ -65,6 +65,8 @@ pub(in crate::game) struct FenrirState {
     pub(in crate::game) presence: super::fenrir_presence::Presence,
     /// The zoom's scroll-wheel steps while the key is held (`fenrir_zoom.rs`); 0 when let go.
     pub(in crate::game) zoom_steps: i32,
+    /// The FPS drop tracker (`fenrir_lag.rs`).
+    pub(in crate::game) lag: super::fenrir_lag::LagTracker,
 }
 
 /// Whether `m` holds a shield up, as Combat Hitboxes+ reads it: using an item with a shield in

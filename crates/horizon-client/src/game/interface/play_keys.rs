@@ -29,6 +29,10 @@ impl Game<'_> {
             }
             return Ok(());
         }
+        // Fenrir: a key setting in the mod menu waiting for its key takes this one.
+        if self.fenrir_menu_capture(Some(horizon_client::keybinds::key_name(key).unwrap_or(""))) {
+            return Ok(());
+        }
         if self.sort_key_press(key)
             || horizon_client::keybinds::key_name(key).is_some_and(|name| {
                 self.hud_editor_key_press(name) || self.fenrir_menu_key_press(name)

@@ -386,25 +386,48 @@ impl Session {
         let thread = horizon_guest_stack::spawn("horizon-net".into(), move || {
             horizon_threads::favour_current();
             let result = captured_payloads.map_err(Reason::plain).and_then(|_| {
-                run(
-                    local,
-                    &address_owned,
-                    &name_owned,
-                    auth.as_deref(),
-                    info,
-                    &lang,
-                    &send,
-                    &thread_writer,
-                    &thread_configuring,
-                    &thread_counters,
-                    &thread_cookies,
-                    &thread_far,
-                    transferred,
-                    &resources,
-                    lan,
-                    &thread_recorder,
-                    &thread_payloads,
-                )
+                let mut local = local;
+                let mut tries = 0;
+                loop {
+                    let result = run(
+                        local.take(),
+                        &address_owned,
+                        &name_owned,
+                        auth.as_deref(),
+                        info.clone(),
+                        &lang,
+                        &send,
+                        &thread_writer,
+                        &thread_configuring,
+                        &thread_counters,
+                        &thread_cookies,
+                        &thread_far,
+                        transferred,
+                        &resources,
+                        lan,
+                        &thread_recorder,
+                        &thread_payloads,
+                    );
+                    // Fenrir: a server whose status claimed one version but whose login says it
+                    // runs another ("Outdated server! I'm still on 1.21.11", common behind
+                    // ViaVersion) is joined again, at once, as the version it named.
+                    tries += 1;
+                    if tries < 3
+                        && let Ok(reason) = &result
+                        && let Some(version) = named_version(&reason.text)
+                        && remember_version(&address_owned, version)
+                    {
+                        log::info!(
+                            "{address_owned} says it runs {}: joining again as that",
+                            version.name()
+                        );
+                        if let Some(w) = thread_writer.lock().unwrap().take() {
+                            w.shutdown();
+                        }
+                        continue;
+                    }
+                    break result;
+                }
             });
             thread_payloads.close();
             thread_far.cancel();
@@ -913,12 +936,66 @@ pub fn older_servers_enabled() -> bool {
         || std::env::var_os("HORIZON_OLDER_SERVERS").is_some_and(|v| v == "1")
 }
 
+/// Versions servers named when they turned a join away (Fenrir): their address, and the version
+/// to join them as from then on (this session).
+static NAMED_VERSIONS: std::sync::LazyLock<
+    Mutex<std::collections::HashMap<String, horizon_protocol::adapter::ServerVersion>>,
+> = std::sync::LazyLock::new(Default::default);
+
+/// The release a refusal names, when the adapter speaks it: vanilla's "Outdated server! I'm still
+/// on 1.21.11" and "Outdated client! Please use 1.21.11" (in any language: the version is the
+/// last thing in it that looks like one).
+fn named_version(reason: &str) -> Option<horizon_protocol::adapter::ServerVersion> {
+    use horizon_protocol::adapter::ServerVersion as V;
+    if !older_servers_enabled() {
+        return None;
+    }
+    let lower = reason.to_lowercase();
+    if !(lower.contains("outdated") || lower.contains("version")) {
+        return None;
+    }
+    let name = reason
+        .split(|c: char| !(c.is_ascii_digit() || c == '.'))
+        .map(|w| w.trim_matches('.'))
+        .filter(|w| w.contains('.') && w.split('.').all(|p| !p.is_empty()))
+        .last()?;
+    Some(match name {
+        "26.3" => V::Current,
+        "26.2" => V::V26_2,
+        "26.1" | "26.1.1" | "26.1.2" => V::V26_1,
+        "1.21.11" => V::V1_21_11,
+        "1.21.9" | "1.21.10" => V::V1_21_10,
+        "1.21.7" | "1.21.8" => V::V1_21_8,
+        "1.21.6" => V::V1_21_6,
+        "1.21.5" => V::V1_21_5,
+        "1.21.4" => V::V1_21_4,
+        "1.21.2" | "1.21.3" => V::V1_21_3,
+        "1.21" | "1.21.1" => V::V1_21_1,
+        "1.20.5" | "1.20.6" => V::V1_20_6,
+        "1.20.3" | "1.20.4" => V::V1_20_3,
+        "1.20.2" => V::V1_20_2,
+        _ => return None,
+    })
+}
+
+/// Joins `address` as `version` from now on; `false` when it was joined as that already (no
+/// second try would help).
+fn remember_version(address: &str, version: horizon_protocol::adapter::ServerVersion) -> bool {
+    let mut named = NAMED_VERSIONS.lock().unwrap();
+    let before = named.insert(address.to_owned(), version);
+    before != Some(version)
+}
+
 /// The older release a server speaks, by its status ping, when Horizon can translate it; `None` for the
 /// pinned version, an unknown one, a failed ping, or with the feature off.
 fn older_server(address: &str) -> Option<horizon_protocol::adapter::ServerVersion> {
     use horizon_protocol::adapter::ServerVersion;
     if !older_servers_enabled() {
         return None;
+    }
+    // A version the server named when it turned a join away wins over its status.
+    if let Some(&version) = NAMED_VERSIONS.lock().unwrap().get(address) {
+        return (version != ServerVersion::Current).then_some(version);
     }
     let (json, _) = ping(address, Duration::from_secs(5)).ok()?;
     let protocol = i32::try_from(json["version"]["protocol"].as_i64()?).ok()?;

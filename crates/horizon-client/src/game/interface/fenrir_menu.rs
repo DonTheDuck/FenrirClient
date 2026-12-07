@@ -35,6 +35,7 @@ const FENRIR: &[Tile] = &[
     Tile::Opt(Opt::FenrirPingEqualizer),
     Tile::Opt(Opt::FenrirOlderServers),
     Tile::Opt(Opt::FenrirBrand),
+    Tile::Opt(Opt::FenrirLagTracker),
 ];
 const HUD: &[Tile] = &[
     Tile::Opt(Opt::HudFps),
@@ -145,6 +146,8 @@ pub(in crate::game) struct MenuUi {
     tab_y: Option<f32>,
     hovered: Option<u32>,
     drag: Option<Opt>,
+    /// A key setting waiting for its key (Zoom key): the next key or side mouse button sets it.
+    capture: Option<Opt>,
     hits: Vec<(Hit, [f32; 4])>,
 }
 
@@ -385,6 +388,25 @@ impl Game<'_> {
         self.capture(true);
     }
     /// Escape: a mod's settings go back to the cards; the cards close the menu.
+    /// A key or side mouse button while a key setting waits for one: it is taken (Esc keeps the
+    /// old key). `true`: the press went to the setting.
+    pub(in crate::game) fn fenrir_menu_capture(&mut self, name: Option<&str>) -> bool {
+        if self.screen != Screen::FenrirMenu {
+            return false;
+        }
+        let Some(opt) = self.fenrir.menu.capture.take() else {
+            return false;
+        };
+        let key = name
+            .filter(|n| *n != "key.keyboard.escape")
+            .and_then(horizon_client::pvp::zoom_key_name);
+        if let (Opt::FenrirZoomKey, Some(key)) = (opt, key) {
+            self.settings.extras.pvp.fenrir.zoom_key = key;
+            self.settings.save(&Self::options_path());
+            self.menu_sound("minecraft:block.note_block.pling", 1.4, 0.25);
+        }
+        true
+    }
     pub(super) fn fenrir_menu_escape(&mut self) {
         if self.fenrir.menu.view.is_some() {
             self.fenrir_menu_page(None);
@@ -641,11 +663,14 @@ impl Game<'_> {
                         let gear = [r[0] + 5.0, r[1] + r[3] - 13.0, 11.0, 11.0];
                         let gear_hot = hot && inside(cursor, gear);
                         let has_settings = !Self::tile_settings(tile).is_empty();
-                        let gear_colour = if !has_settings { DIM } else if gear_hot { CYAN } else { MUTED };
-                        if gear_hot {
-                            rounded(batch, atlas, gear, rgba(60, 36, 110, 255));
+                        // Only a mod with settings has a gear; one that is only on or off has none.
+                        if has_settings {
+                            let gear_colour = if gear_hot { CYAN } else { MUTED };
+                            if gear_hot {
+                                rounded(batch, atlas, gear, rgba(60, 36, 110, 255));
+                            }
+                            pixels(batch, atlas, &GEAR, gear[0] + 2.0, gear[1] + 2.0, 1.0, gear_colour);
                         }
-                        pixels(batch, atlas, &GEAR, gear[0] + 2.0, gear[1] + 2.0, 1.0, gear_colour);
                         // The switch: a pill whose knob slides, lit pink while on.
                         let sw = [r[0] + r[2] - 23.0, r[1] + r[3] - 12.0, 18.0, 9.0];
                         if knob > 0.05 {
@@ -762,8 +787,14 @@ impl Game<'_> {
                                 hits.push((Hit::Slider(opt, track[0], track[2]), [control_x - 4.0, r[1], control_w + 4.0, r[3]]));
                             }
                         } else {
-                            // A choice: its value in a pill, arrows either side.
-                            let value = value_of(opt, extras);
+                            // A choice: its value in a pill, arrows either side. A key setting
+                            // waiting for its key says so.
+                            let waiting = self.fenrir.menu.capture == Some(opt);
+                            let value = if waiting {
+                                Text::translate("horizon.fenrir.menu.press_key", &[]).plain()
+                            } else {
+                                value_of(opt, extras)
+                            };
                             let pill = [control_x, r[1] + 4.0, control_w, 14.0];
                             let hot = current && inside(cursor, pill);
                             rounded(batch, atlas, pill, if hot { rgba(60, 36, 110, 255) } else { rgba(36, 22, 70, 255) });
@@ -825,6 +856,10 @@ impl Game<'_> {
     }
 
     pub(super) fn fenrir_menu_press(&mut self, right: bool) {
+        // A click while a key setting waits for its key: it keeps its old key.
+        if self.fenrir.menu.capture.take().is_some() {
+            return;
+        }
         if self.fenrir.menu.closing.is_some() {
             return;
         }
@@ -884,6 +919,10 @@ impl Game<'_> {
                     self.open_options_at(false, horizon_client::options_ui::Page::Pvp);
                     self.fenrir.back_to_menu = true;
                 }
+            }
+            Hit::Row(Opt::FenrirZoomKey) => {
+                self.fenrir.menu.capture = Some(Opt::FenrirZoomKey);
+                self.menu_sound("minecraft:ui.button.click", 1.6, 0.2);
             }
             Hit::Row(opt) => {
                 let was = opt.switch(&self.settings.extras.pvp);

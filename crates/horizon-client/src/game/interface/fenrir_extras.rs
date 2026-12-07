@@ -60,9 +60,26 @@ impl Game<'_> {
                 }
                 None => say(self, "Fenrir: a name is 1 to 16 characters, no spaces.".into()),
             },
+            (Some("lag"), _) => {
+                let t = &self.fenrir.lag;
+                if !self.settings.extras.pvp.fenrir.lag_tracker {
+                    say(self, "Fenrir: the FPS drop tracker is off (Fenrir tab in the mod menu).".into());
+                } else if t.recent.is_empty() {
+                    say(self, "Fenrir: no FPS drops this session.".into());
+                } else {
+                    let lines: Vec<String> = t.recent.iter().rev().take(5).cloned().collect();
+                    let total = t.drops;
+                    say(self, format!("Fenrir: {total} FPS drops this session, newest first:"));
+                    for line in lines {
+                        say(self, format!(" {line}"));
+                    }
+                }
+                let path = super::fenrir_lag::lag_file();
+                say(self, format!("All of them: {}", path.display()));
+            }
             _ => say(
                 self,
-                "Fenrir: /fenrir name <name> shows your name as another on your screen; /fenrir name off".into(),
+                "Fenrir: /fenrir name <name> shows your name as another on your screen; /fenrir name off; /fenrir lag shows the latest FPS drops".into(),
             ),
         }
         true

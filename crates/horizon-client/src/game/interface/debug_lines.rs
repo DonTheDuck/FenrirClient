@@ -312,7 +312,7 @@ impl Game<'_> {
     }
 
     /// `Level.getEntityCount` over the entities Horizon keeps.
-    fn debug_entity_count(&self) -> usize {
+    pub(in crate::game) fn debug_entity_count(&self) -> usize {
         self.mobs.iter().filter(|m| !m.removed).count()
             + self.dropped.len()
             + self.orbs.len()

@@ -9743,6 +9743,13 @@ impl Game<'_> {
                         }
                         Screen::FenrirMenu
                             if pressed
+                                && matches!(button, MouseButton::Back | MouseButton::Forward) =>
+                        {
+                            let name = horizon_client::keybinds::mouse_name(button);
+                            self.fenrir_menu_capture(Some(&name));
+                        }
+                        Screen::FenrirMenu
+                            if pressed
                                 && matches!(button, MouseButton::Left | MouseButton::Right) =>
                         {
                             self.fenrir_menu_press(button == MouseButton::Right)
@@ -10300,6 +10307,13 @@ impl Game<'_> {
                         {
                             self.perf
                                 .frame(elapsed.as_secs_f32() * 1000.0, &frame_spans);
+                            // Fenrir's FPS drop tracker.
+                            self.fenrir_lag_frame(
+                                elapsed.as_secs_f32() * 1000.0,
+                                perf_times.map(|(cpu, _)| cpu),
+                                perf_times.and_then(|(_, gpu)| gpu),
+                                &frame_spans,
+                            );
                             if startup::filling() {
                                 let mut fill: Vec<(&'static str, usize)> =
                                     self.streaming.stages().to_vec();

@@ -1,11 +1,7 @@
-//! Fenrir's zoom: hold C to look closer (Visuals → Zoom). It goes through the same path as a mod's
+//! Fenrir's zoom: hold its key (C unless changed) to look closer (Visuals → Zoom). It goes through the same path as a mod's
 //! zoom (`extras.rs` `zoom_now`): smooth eases with the field-of-view change, instant divides the
 //! field of view, and the mouse turns slower in step. A mod's own zoom comes first.
 use crate::game::Game;
-use winit::keyboard::KeyCode;
-
-/// The key held to zoom.
-const ZOOM_KEY: KeyCode = KeyCode::KeyC;
 /// Each wheel notch multiplies the zoom by this much.
 const WHEEL_STEP: f32 = 1.25;
 /// The furthest the wheel takes it, times closer.
@@ -14,8 +10,16 @@ const MAX: f32 = 50.0;
 impl Game<'_> {
     fn fenrir_zooming(&self) -> bool {
         let f = &self.settings.extras.pvp.fenrir;
+        // The key set in Zoom's settings: a key, or a side mouse button.
+        let held = horizon_client::keybinds::key_code(f.zoom_key)
+            .map(|k| self.physical_keys.contains(&k))
+            .or_else(|| {
+                horizon_client::keybinds::mouse_button(f.zoom_key)
+                    .map(|b| self.physical_buttons.contains(&b))
+            })
+            .unwrap_or(false);
         f.zoom
-            && self.physical_keys.contains(&ZOOM_KEY)
+            && held
             && self.playing()
             && !self.scoping()
             && self.command_prompt.is_none()
