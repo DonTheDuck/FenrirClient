@@ -857,6 +857,16 @@ pub struct Fenrir {
     pub blur_turn_speed: u8,
     /// A sharp circle in the middle of the screen, in percent of its height.
     pub blur_sharp_centre: u8,
+    /// Zoom: hold the zoom key (C) to look closer.
+    pub zoom: bool,
+    /// How many times closer, 2 to 10.
+    pub zoom_level: u8,
+    /// Ease in and out instead of jumping.
+    pub zoom_smooth: bool,
+    /// The scroll wheel zooms further in or out while zoomed (not the hotbar).
+    pub zoom_scroll: bool,
+    /// The mouse turns slower while zoomed, in step with the zoom.
+    pub zoom_slow_turn: bool,
     /// The trail lasts the same time at any frame rate.
     pub blur_steady: bool,
     /// Food info, as AppleSkin shows it: saturation on the hunger bar, what held food would
@@ -902,6 +912,11 @@ impl Default for Fenrir {
             blur_turning: false,
             blur_turn_speed: 6,
             blur_sharp_centre: 0,
+            zoom: true,
+            zoom_level: 4,
+            zoom_smooth: true,
+            zoom_scroll: true,
+            zoom_slow_turn: true,
             blur_steady: true,
             food_info: true,
             food_saturation: true,
@@ -982,6 +997,8 @@ pub const FLAT_ITEM_SIZES: (u8, u8) = (50, 200);
 pub const BLUR_STRENGTHS: (u8, u8) = (5, 95);
 pub const BLUR_TURN_SPEEDS: (u8, u8) = (1, 30);
 pub const BLUR_SHARP_CENTRES: (u8, u8) = (0, 100);
+/// Zoom levels, times closer.
+pub const ZOOM_LEVELS: (u8, u8) = (2, 10);
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Pvp {
@@ -1204,6 +1221,13 @@ impl Pvp {
                     num(value, BLUR_SHARP_CENTRES, self.fenrir.blur_sharp_centre)
             }
             "fenrirBlurSteady" => f_set(&mut self.fenrir.blur_steady, value),
+            "fenrirZoom" => f_set(&mut self.fenrir.zoom, value),
+            "fenrirZoomLevel" => {
+                self.fenrir.zoom_level = num(value, ZOOM_LEVELS, self.fenrir.zoom_level)
+            }
+            "fenrirZoomSmooth" => f_set(&mut self.fenrir.zoom_smooth, value),
+            "fenrirZoomScroll" => f_set(&mut self.fenrir.zoom_scroll, value),
+            "fenrirZoomSlowTurn" => f_set(&mut self.fenrir.zoom_slow_turn, value),
             "fenrirFoodInfo" => f_set(&mut self.fenrir.food_info, value),
             "fenrirFoodSaturation" => f_set(&mut self.fenrir.food_saturation, value),
             "fenrirFoodPreview" => f_set(&mut self.fenrir.food_preview, value),
@@ -1393,7 +1417,7 @@ impl Pvp {
         );
         let _ = write!(
             out,
-            "fenrirFoodInfo:{}\nfenrirFoodSaturation:{}\nfenrirFoodPreview:{}\nfenrirFoodTooltip:{}\nfenrirShowMe:{}\nfenrirBrand:{}\nfenrirOwnNametag:{}\n",
+            "fenrirFoodInfo:{}\nfenrirFoodSaturation:{}\nfenrirFoodPreview:{}\nfenrirFoodTooltip:{}\nfenrirShowMe:{}\nfenrirBrand:{}\nfenrirOwnNametag:{}\nfenrirZoom:{}\nfenrirZoomLevel:{}\nfenrirZoomSmooth:{}\nfenrirZoomScroll:{}\nfenrirZoomSlowTurn:{}\n",
             f.food_info,
             f.food_saturation,
             f.food_preview,
@@ -1401,6 +1425,11 @@ impl Pvp {
             f.show_me,
             f.brand,
             f.own_nametag,
+            f.zoom,
+            f.zoom_level,
+            f.zoom_smooth,
+            f.zoom_scroll,
+            f.zoom_slow_turn,
         );
     }
 }
@@ -1600,6 +1629,16 @@ opts! {
         "How fast a turn reaches the full blur, in degrees a frame at 60 FPS: lower blurs sooner.";
     FenrirBlurSharpCentre, "fenrir_blur_sharp_centre", "Sharp centre",
         "A circle in the middle of the screen that stays sharp, around the crosshair: its size in percent of the screen.";
+    FenrirZoom, "fenrir_zoom", "Zoom",
+        "Hold C to look closer, as with a spyglass.";
+    FenrirZoomLevel, "fenrir_zoom_level", "How close",
+        "How many times closer the zoom brings things.";
+    FenrirZoomSmooth, "fenrir_zoom_smooth", "Smooth",
+        "Glides in and out instead of jumping.";
+    FenrirZoomScroll, "fenrir_zoom_scroll", "Scroll to zoom",
+        "While zoomed, the scroll wheel zooms further in or out instead of changing the hotbar slot.";
+    FenrirZoomSlowTurn, "fenrir_zoom_slow_turn", "Slower mouse",
+        "The mouse turns slower while zoomed, so aiming far away stays steady.";
     FenrirBlurSteady, "fenrir_blur_steady", "Same at any FPS",
         "The trail lasts the same time at any frame rate. Off, it blends a fixed share each frame, shorter at high FPS.";
     FenrirFoodInfo, "fenrir_food_info", "Food & saturation",
@@ -1660,6 +1699,11 @@ pub fn rows() -> Vec<Result<Opt, &'static str>> {
             FenrirBlurTurnSpeed,
             FenrirBlurSharpCentre,
             FenrirBlurSteady,
+            FenrirZoom,
+            FenrirZoomLevel,
+            FenrirZoomSmooth,
+            FenrirZoomScroll,
+            FenrirZoomSlowTurn,
             FenrirFoodInfo,
             FenrirFoodSaturation,
             FenrirFoodPreview,
@@ -1793,6 +1837,9 @@ impl Opt {
             | FenrirBlurTurnSpeed
             | FenrirBlurSharpCentre
             | FenrirBlurSteady => Some(FenrirMotionBlur),
+            FenrirZoomLevel | FenrirZoomSmooth | FenrirZoomScroll | FenrirZoomSlowTurn => {
+                Some(FenrirZoom)
+            }
             FenrirCrystalLinger | FenrirCrystalLingerFrom | FenrirCrystalConfirm => {
                 Some(FenrirCrystalOptimizer)
             }
@@ -1866,6 +1913,10 @@ impl Opt {
             Opt::FenrirShowMe => p.fenrir.show_me,
             Opt::FenrirFlatItems => p.fenrir.flat_items,
             Opt::FenrirMotionBlur => p.fenrir.motion_blur,
+            Opt::FenrirZoom => p.fenrir.zoom,
+            Opt::FenrirZoomSmooth => p.fenrir.zoom_smooth,
+            Opt::FenrirZoomScroll => p.fenrir.zoom_scroll,
+            Opt::FenrirZoomSlowTurn => p.fenrir.zoom_slow_turn,
             Opt::FenrirBlurTurning => p.fenrir.blur_turning,
             Opt::FenrirBlurSteady => p.fenrir.blur_steady,
             Opt::FenrirFoodInfo => p.fenrir.food_info,
@@ -1941,6 +1992,7 @@ impl Opt {
             Opt::FenrirHitboxTarget => p.fenrir.hitbox_target.label(),
             Opt::FenrirHitboxRange => format!("{}", p.fenrir.hitbox_range),
             Opt::FenrirFlatItemSize => format!("{}%", p.fenrir.flat_item_size),
+            Opt::FenrirZoomLevel => format!("{}x", p.fenrir.zoom_level),
             Opt::FenrirBlurStrength => format!("{}%", p.fenrir.blur_strength),
             Opt::FenrirBlurTurnSpeed => format!("{}°", p.fenrir.blur_turn_speed),
             Opt::FenrirBlurSharpCentre => match p.fenrir.blur_sharp_centre {
@@ -1982,6 +2034,7 @@ impl Opt {
             Opt::FenrirBlurStrength => (f.blur_strength, BLUR_STRENGTHS, 1),
             Opt::FenrirBlurTurnSpeed => (f.blur_turn_speed, BLUR_TURN_SPEEDS, 1),
             Opt::FenrirBlurSharpCentre => (f.blur_sharp_centre, BLUR_SHARP_CENTRES, 5),
+            Opt::FenrirZoomLevel => (f.zoom_level, ZOOM_LEVELS, 1),
             _ => return None,
         })
     }
@@ -2044,6 +2097,7 @@ impl Opt {
             Opt::FenrirBlurStrength => f.blur_strength = v,
             Opt::FenrirBlurTurnSpeed => f.blur_turn_speed = v,
             Opt::FenrirBlurSharpCentre => f.blur_sharp_centre = v,
+            Opt::FenrirZoomLevel => f.zoom_level = v,
             _ => {}
         }
     }
@@ -2202,7 +2256,12 @@ impl Opt {
             Opt::FenrirFlatItemSize
             | Opt::FenrirBlurStrength
             | Opt::FenrirBlurTurnSpeed
-            | Opt::FenrirBlurSharpCentre => self.step_number(p, back),
+            | Opt::FenrirBlurSharpCentre
+            | Opt::FenrirZoomLevel => self.step_number(p, back),
+            Opt::FenrirZoom => p.fenrir.zoom = !p.fenrir.zoom,
+            Opt::FenrirZoomSmooth => p.fenrir.zoom_smooth = !p.fenrir.zoom_smooth,
+            Opt::FenrirZoomScroll => p.fenrir.zoom_scroll = !p.fenrir.zoom_scroll,
+            Opt::FenrirZoomSlowTurn => p.fenrir.zoom_slow_turn = !p.fenrir.zoom_slow_turn,
             Opt::ViewWeather => {
                 let all: Vec<_> = std::iter::once(None)
                     .chain(ViewWeather::ALL.map(Some))

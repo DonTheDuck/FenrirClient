@@ -330,6 +330,10 @@ impl Game<'_> {
     /// What one whole wheel step does in play (`MouseHandler.onScroll`): a spectator's menu or
     /// flying speed, else the selected hotbar slot.
     pub(super) fn hotbar_wheel_step(&mut self, wheel: i32, vertical_steps: i32) {
+        // Fenrir's zoom takes the wheel while zoomed (`fenrir_zoom.rs`).
+        if self.fenrir_zoom_wheel(wheel) {
+            return;
+        }
         if self.spectator() && self.spectator_gui.is_menu_active() {
             self.spectator_scroll(-wheel);
         } else if self.spectator() {

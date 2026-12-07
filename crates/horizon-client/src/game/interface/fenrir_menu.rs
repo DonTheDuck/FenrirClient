@@ -62,6 +62,7 @@ const VISUALS: &[Tile] = &[
     Tile::Opt(Opt::CombatIndicator),
     Tile::Opt(Opt::ChatTimestamps),
     Tile::Opt(Opt::FenrirMotionBlur),
+    Tile::Opt(Opt::FenrirZoom),
     Tile::Opt(Opt::FenrirFlatItems),
     Tile::Opt(Opt::FenrirFoodInfo),
     Tile::Opt(Opt::FenrirNameMark),

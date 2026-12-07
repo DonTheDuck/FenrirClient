@@ -828,10 +828,7 @@ impl Game<'_> {
     /// graphics screen's row. Each tick (`tick_frame_visuals`) and when settings apply, so
     /// joining or leaving a server needs no call of its own.
     pub(super) fn hold_fullbright(&mut self) {
-        let held = fullbright_held(
-            self.remote.as_ref().map(|_| self.integrated.is_some()),
-            self.replay.playing(),
-        );
+        let held = fullbright_held(self.remote.as_ref().map(|_| self.integrated.is_some()));
         self.settings.fullbright_held = held;
         if let Some(r) = self.renderer.as_mut() {
             r.fullbright = self.settings.extras.fullbright && !held;
@@ -839,12 +836,11 @@ impl Game<'_> {
     }
 }
 
-/// Fullbright is held off on another's server, where it would light what the server shows
-/// dark: a connection without this window's integrated server, as a multiplayer server
-/// or a LAN guest has. Single player, a LAN host and Replay Studio keep it.
+/// Fenrir: fullbright is never held off. Horizon held it off on another's server; Fenrir is a
+/// PvP client, and fullbright on any server is what PvP clients offer (Lunar's, Badlion's).
 /// `connection`: none, or whether it plays on this window's integrated server.
-fn fullbright_held(connection: Option<bool>, studio: bool) -> bool {
-    connection == Some(false) && !studio
+fn fullbright_held(_connection: Option<bool>) -> bool {
+    false
 }
 
 /// The named device can be a connected pad that has not driven the game yet.
@@ -1018,15 +1014,11 @@ mod fullbright_tests {
     use super::fullbright_held;
 
     #[test]
-    fn fullbright_is_held_only_on_another_servers_world() {
-        // The title screen, with no connection.
-        assert!(!fullbright_held(None, false));
-        // Single player and a LAN host play their own save; so does a splitscreen seat in P1's.
-        assert!(!fullbright_held(Some(true), false));
-        // A multiplayer server, or another player's world opened to LAN.
-        assert!(fullbright_held(Some(false), false));
-        // Replay Studio plays a recording, not a server.
-        assert!(!fullbright_held(Some(false), true));
+    fn fullbright_works_everywhere() {
+        // The title screen, single player, and (Fenrir) servers too.
+        assert!(!fullbright_held(None));
+        assert!(!fullbright_held(Some(true)));
+        assert!(!fullbright_held(Some(false)));
     }
 }
 

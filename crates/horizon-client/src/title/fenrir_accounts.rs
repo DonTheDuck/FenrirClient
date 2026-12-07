@@ -261,3 +261,209 @@ impl Title {
         }
     }
 }
+
+// ---- The look: Fenrir's mod menu (`game/interface/fenrir_menu.rs`), the same colours and glass.
+
+const PINK: u32 = rgba(255, 110, 199, 255);
+const CYAN: u32 = rgba(56, 214, 255, 255);
+const WHITE: u32 = rgba(255, 255, 255, 255);
+const MUTED: u32 = rgba(176, 164, 206, 255);
+const DIM: u32 = rgba(112, 100, 146, 255);
+const PANEL: u32 = rgba(11, 7, 26, 236);
+const CARD: u32 = rgba(27, 16, 56, 232);
+const CARD_HOT: u32 = rgba(40, 24, 80, 242);
+const LINE: u32 = rgba(70, 44, 120, 255);
+const WOLF: [&str; 8] = [
+    ".X....X.", ".XX..XX.", ".XXXXXX.", "XXXXXXXX", "XX.XX.XX", ".XXXXXX.", "..XXXX..", "...XX...",
+];
+/// Where the switcher's pieces go.
+pub(super) struct AccountsLayout {
+    pub panel: [f32; 4],
+    /// The rows' and buttons' left and width.
+    pub x: f32,
+    pub w: f32,
+    pub rows_y: f32,
+    pub link_y: Option<f32>,
+    pub actions_y: f32,
+    pub status_y: f32,
+}
+const ROW: f32 = 24.0;
+const HEADER: f32 = 34.0;
+const STATUS: f32 = 44.0;
+
+pub(super) fn accounts_layout(w: f32, h: f32, rows: usize, link: bool) -> AccountsLayout {
+    let rows = rows.clamp(1, ACCOUNT_MAX) as f32;
+    let (pw, inner) = (240.0, 216.0);
+    let ph = HEADER + rows * ROW + 6.0 + if link { ROW } else { 0.0 } + ROW + STATUS;
+    let px = ((w - pw) / 2.0).floor();
+    let py = ((h - ph) / 2.0).floor().max(6.0);
+    let x = ((w - inner) / 2.0).floor();
+    let rows_y = py + HEADER;
+    let mut y = rows_y + rows * ROW + 6.0;
+    let link_y = link.then(|| {
+        let at = y;
+        y += ROW;
+        at
+    });
+    AccountsLayout {
+        panel: [px, py, pw, ph],
+        x,
+        w: inner,
+        rows_y,
+        link_y,
+        actions_y: y,
+        status_y: y + ROW + 4.0,
+    }
+}
+
+fn with_alpha(c: u32, a: f32) -> u32 {
+    let alpha = ((c >> 24) as f32 * a.clamp(0.0, 1.0)).round() as u32;
+    (c & 0x00FF_FFFF) | alpha << 24
+}
+fn rounded(batch: &mut HudBatch, atlas: &HudAtlas, [x, y, w, h]: [f32; 4], c: u32) {
+    batch.fill(atlas, x + 1.0, y, w - 2.0, h, c);
+    batch.fill(atlas, x, y + 1.0, 1.0, h - 2.0, c);
+    batch.fill(atlas, x + w - 1.0, y + 1.0, 1.0, h - 2.0, c);
+}
+fn outline(batch: &mut HudBatch, atlas: &HudAtlas, [x, y, w, h]: [f32; 4], c: u32) {
+    batch.fill(atlas, x + 1.0, y, w - 2.0, 1.0, c);
+    batch.fill(atlas, x + 1.0, y + h - 1.0, w - 2.0, 1.0, c);
+    batch.fill(atlas, x, y + 1.0, 1.0, h - 2.0, c);
+    batch.fill(atlas, x + w - 1.0, y + 1.0, 1.0, h - 2.0, c);
+}
+fn glow(batch: &mut HudBatch, atlas: &HudAtlas, [x, y, w, h]: [f32; 4], c: u32, strength: f32) {
+    for (grow, a) in [(1.0, 0.55), (2.0, 0.28), (3.0, 0.13), (4.0, 0.05)] {
+        outline(
+            batch,
+            atlas,
+            [x - grow, y - grow, w + grow * 2.0, h + grow * 2.0],
+            with_alpha(c, a * strength),
+        );
+    }
+}
+fn wolf(batch: &mut HudBatch, atlas: &HudAtlas, x: f32, y: f32, scale: f32, c: u32) {
+    for (j, row) in WOLF.iter().enumerate() {
+        for (i, ch) in row.chars().enumerate() {
+            if ch == 'X' {
+                batch.fill(atlas, x + i as f32 * scale, y + j as f32 * scale, scale, scale, c);
+            }
+        }
+    }
+}
+fn label(batch: &mut HudBatch, atlas: &HudAtlas, text: &str, x: f32, y: f32, c: u32) {
+    batch.text_styled(atlas, &crate::text::Text::literal(text), x, y, c, false);
+}
+fn fit(atlas: &HudAtlas, text: &str, room: f32) -> String {
+    if atlas.font.width(text) <= room {
+        return text.to_owned();
+    }
+    let mut out = text.to_owned();
+    while !out.is_empty() && atlas.font.width(&format!("{out}…")) > room {
+        out.pop();
+    }
+    format!("{out}…")
+}
+
+impl Title {
+    /// The switcher's backdrop, panel and words; its buttons come after (`draw_fenrir_button`).
+    pub(super) fn draw_accounts(&self, atlas: &HudAtlas, batch: &mut HudBatch, w: f32, h: f32) {
+        let Mode::Accounts {
+            accounts,
+            status,
+            link,
+            ..
+        } = &self.mode
+        else {
+            return;
+        };
+        crate::ui::menu_background(batch, atlas, 0.0, 0.0, w, h, false);
+        batch.fill_gradient(atlas, (0.0, 0.0, w, h), rgba(6, 2, 18, 150), rgba(30, 6, 46, 170));
+        let l = accounts_layout(w, h, accounts.len(), link.is_some());
+        let [px, py, pw, ph] = l.panel;
+        glow(batch, atlas, l.panel, PINK, 0.55);
+        rounded(batch, atlas, l.panel, PANEL);
+        batch.fill_gradient(atlas, (px + 1.0, py, (pw - 2.0) / 2.0, 1.0), CYAN, CYAN);
+        batch.fill_gradient(atlas, (px + pw / 2.0, py, pw / 2.0 - 1.0, 1.0), PINK, PINK);
+        wolf(batch, atlas, px + 10.0, py + 9.0, 1.5, CYAN);
+        batch.text_styled(atlas, &crate::text::Text::literal("FENRIR"), px + 26.0, py + 8.0, WHITE, true);
+        crate::ui::text_scaled(
+            batch,
+            atlas,
+            &crate::text::Text::literal(lang::get_or("horizon.fenrir.accounts.title", "Accounts")),
+            px + 26.0,
+            py + 18.0,
+            0.6,
+            MUTED,
+        );
+        batch.fill(atlas, px + 8.0, py + HEADER - 6.0, pw - 16.0, 1.0, LINE);
+        if accounts.is_empty() {
+            let none = lang::get_or("horizon.fenrir.accounts.none_yet", "No accounts yet");
+            label(batch, atlas, &none, l.x + 6.0, l.rows_y + 6.0, DIM);
+        }
+        // What is happening, at the foot of the panel.
+        let lines: Vec<String> = status
+            .split('\n')
+            .flat_map(|line| wrapped(atlas, line, pw - 20.0))
+            .collect();
+        for (i, line) in lines.iter().take(4).enumerate() {
+            let color = if link.as_ref().is_some_and(|(_, code)| line == code) {
+                CYAN
+            } else {
+                MUTED
+            };
+            let lw = atlas.font.width(line);
+            label(batch, atlas, line, (px + (pw - lw) / 2.0).floor(), l.status_y + i as f32 * 10.0, color);
+        }
+        let _ = ph;
+    }
+    /// A switcher button (or the title's account button) in Fenrir's look.
+    pub(super) fn draw_fenrir_button(
+        &self,
+        atlas: &HudAtlas,
+        batch: &mut HudBatch,
+        b: &Button,
+        hover: bool,
+    ) {
+        let r = [b.x, b.y, b.w, 20.0];
+        let current = matches!(&self.mode, Mode::Accounts { accounts, .. }
+            if b.id >= ACCOUNT_FIRST && b.id < ACCOUNT_FIRST + ACCOUNT_MAX as u8
+                && accounts.get(usize::from(b.id - ACCOUNT_FIRST)).is_some_and(|a| a.current));
+        let accent = match b.id {
+            ACCOUNT_ADD | ACCOUNT_LINK => PINK,
+            _ => CYAN,
+        };
+        if hover && b.enabled {
+            glow(batch, atlas, r, accent, 0.7);
+        }
+        rounded(batch, atlas, r, if hover && b.enabled { CARD_HOT } else { CARD });
+        if current {
+            outline(batch, atlas, r, CYAN);
+        }
+        let text_c = if b.enabled || current { WHITE } else { DIM };
+        let is_row = (ACCOUNT_FIRST..ACCOUNT_FIRST + ACCOUNT_MAX as u8).contains(&b.id);
+        if b.id == ACCOUNT_BUTTON || is_row {
+            // The wolf, then the name; a row says which one plays.
+            wolf(batch, atlas, b.x + 6.0, b.y + 6.0, 1.0, if current || b.id == ACCOUNT_BUTTON { CYAN } else { DIM });
+            let tag = current.then(|| lang::get_or("horizon.fenrir.accounts.playing", "Playing"));
+            let tag_w = tag.as_ref().map_or(0.0, |t| atlas.font.width(t) * 0.6 + 8.0);
+            let name = b.label.trim_start_matches("\u{2714} ");
+            let name = fit(atlas, name, b.w - 26.0 - tag_w);
+            label(batch, atlas, &name, b.x + 18.0, b.y + 6.0, text_c);
+            if let Some(tag) = tag {
+                crate::ui::text_scaled(
+                    batch,
+                    atlas,
+                    &crate::text::Text::literal(&tag),
+                    b.x + b.w - tag_w,
+                    b.y + 7.0,
+                    0.6,
+                    CYAN,
+                );
+            }
+        } else {
+            let lw = atlas.font.width(&b.label);
+            label(batch, atlas, &b.label, (b.x + (b.w - lw) / 2.0).floor(), b.y + 6.0, text_c);
+            batch.fill(atlas, b.x + 4.0, b.y + 19.0, b.w - 8.0, 1.0, with_alpha(accent, if hover { 0.9 } else { 0.35 }));
+        }
+    }
+}

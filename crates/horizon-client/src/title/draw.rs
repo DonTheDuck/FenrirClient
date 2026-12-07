@@ -684,28 +684,9 @@ impl Title {
                     centered(atlas, batch, line, text_top + i as f32 * 9.0, u32::MAX);
                 }
             }
-            Mode::Accounts {
-                accounts, status, ..
-            } => {
-                crate::ui::menu_background(batch, atlas, 0.0, 0.0, w, h, false);
+            Mode::Accounts { .. } => {
                 phases(crate::screen_draw::RenderPhase::Background, batch);
-                centered(
-                    atlas,
-                    batch,
-                    &lang::get_or("horizon.fenrir.accounts.title", "Accounts"),
-                    20.0,
-                    u32::MAX,
-                );
-                // Below the buttons: what is happening.
-                let shown = accounts.len().min(ACCOUNT_MAX) as f32;
-                let top = 44.0 + shown * 24.0 + 8.0 + 2.0 * 24.0 + 8.0;
-                for (i, line) in status
-                    .split('\n')
-                    .flat_map(|line| wrapped(atlas, line, w - 50.0))
-                    .enumerate()
-                {
-                    centered(atlas, batch, &line, top + i as f32 * 10.0, 0xFFA0A0A0);
-                }
+                self.draw_accounts(atlas, batch, w, h);
             }
             Mode::MissingMods { missing, .. } => {
                 crate::ui::menu_background(batch, atlas, 0.0, 0.0, w, h, false);
@@ -858,6 +839,11 @@ impl Title {
             }
             let is_focused = self.focused_button == Some(b.id);
             let hover = b.enabled && (inside || is_focused);
+            // Fenrir's account switcher and the title's account button: the mod menu's look.
+            if b.id == ACCOUNT_BUTTON || matches!(self.mode, Mode::Accounts { .. }) {
+                self.draw_fenrir_button(atlas, batch, &b, hover);
+                continue;
+            }
             let sprite = if !b.enabled {
                 "gui/sprites/widget/button_disabled"
             } else if hover {

@@ -340,7 +340,10 @@ impl Game<'_> {
             .flatten()
             .map(|tag| horizon_client::entity_nbt::name_text(&tag).resolve_legacy());
             let is_own = Some(m.id) == own_id;
-            let name_shown = sb::name_shown(team, viewer, view)
+            // Fenrir's own nametag shows as Lunar's does: a server's team rules (which often hide
+            // names from the own team) don't hide it from yourself; F1 still does.
+            let fenrir_own = is_own && self.settings.extras.pvp.fenrir.own_nametag;
+            let name_shown = (sb::name_shown(team, viewer, view) || (fenrir_own && !view.hud_hidden))
                 && (!is_own || !view.is_vehicle)
                 && (player || m.name_visible || Some(m.id) == target)
                 && (player || m.custom_name.is_some());
