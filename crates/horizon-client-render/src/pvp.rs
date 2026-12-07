@@ -827,6 +827,10 @@ pub struct Fenrir {
     /// Servers of older releases (1.20.2 to 26.2) can be joined, their packets translated, as
     /// ViaFabricPlus does.
     pub older_servers: bool,
+    /// Servers are told this client is Fenrir (`minecraft:brand` "fenrir"); off, "vanilla".
+    pub brand: bool,
+    /// Your own nametag over your head in third person, as Lunar shows it.
+    pub own_nametag: bool,
     /// Ravenclaw's Ping Equalizer: its `/pingequalizer` (`/pe`) commands work.
     pub ping_equalizer: bool,
     /// Your own name shows as [`Pvp::spoof_name`] everywhere on your screen (`/fenrir name`).
@@ -883,6 +887,8 @@ impl Default for Fenrir {
             stream_safe: false,
             fps_tuned: false,
             older_servers: true,
+            brand: true,
+            own_nametag: false,
             ping_equalizer: true,
             name_spoof: false,
             steve_skin: false,
@@ -957,6 +963,18 @@ pub const FENRIR_MARK: &[(u8, u8, u8, u8, u32)] = &[
     (5, 6, 1, 1, 0xFF38_D6FF),
     (3, 7, 2, 1, 0xFF38_D6FF),
 ];
+/// What `minecraft:brand` says: "fenrir", or "vanilla" with Say I use Fenrir off. The
+/// connection reads it, so it is kept here as well as in the settings.
+pub static SEND_FENRIR_BRAND: std::sync::atomic::AtomicBool =
+    std::sync::atomic::AtomicBool::new(true);
+/// The brand this client sends a server.
+pub fn client_brand() -> &'static str {
+    if SEND_FENRIR_BRAND.load(std::sync::atomic::Ordering::Relaxed) {
+        "fenrir"
+    } else {
+        "vanilla"
+    }
+}
 pub const CRYSTAL_LINGER: (u8, u8) = (0, 200);
 pub const CRYSTAL_CONFIRM: (u8, u8) = (0, 30);
 pub const HITBOX_RANGES: (u8, u8) = (8, 128);
@@ -1152,6 +1170,11 @@ impl Pvp {
             "fenrirStreamSafe" => f_set(&mut self.fenrir.stream_safe, value),
             "fenrirFpsTuned" => f_set(&mut self.fenrir.fps_tuned, value),
             "fenrirOlderServers" => f_set(&mut self.fenrir.older_servers, value),
+            "fenrirBrand" => {
+                f_set(&mut self.fenrir.brand, value);
+                SEND_FENRIR_BRAND.store(self.fenrir.brand, std::sync::atomic::Ordering::Relaxed);
+            }
+            "fenrirOwnNametag" => f_set(&mut self.fenrir.own_nametag, value),
             "fenrirPingEqualizer" => f_set(&mut self.fenrir.ping_equalizer, value),
             "fenrirNameSpoof" => f_set(&mut self.fenrir.name_spoof, value),
             "fenrirSpoofName" => {
@@ -1370,8 +1393,14 @@ impl Pvp {
         );
         let _ = write!(
             out,
-            "fenrirFoodInfo:{}\nfenrirFoodSaturation:{}\nfenrirFoodPreview:{}\nfenrirFoodTooltip:{}\nfenrirShowMe:{}\n",
-            f.food_info, f.food_saturation, f.food_preview, f.food_tooltip, f.show_me,
+            "fenrirFoodInfo:{}\nfenrirFoodSaturation:{}\nfenrirFoodPreview:{}\nfenrirFoodTooltip:{}\nfenrirShowMe:{}\nfenrirBrand:{}\nfenrirOwnNametag:{}\n",
+            f.food_info,
+            f.food_saturation,
+            f.food_preview,
+            f.food_tooltip,
+            f.show_me,
+            f.brand,
+            f.own_nametag,
         );
     }
 }
@@ -1581,6 +1610,10 @@ opts! {
         "Holding food, the hunger and saturation it would restore pulse on the bar.";
     FenrirFoodTooltip, "fenrir_food_tooltip", "Food in tooltips",
         "A food's hunger and saturation under its name in tooltips.";
+    FenrirBrand, "fenrir_brand", "Say I use Fenrir",
+        "Servers see this client as Fenrir. Turn it off for servers that only let vanilla clients in: they then see vanilla.";
+    FenrirOwnNametag, "fenrir_own_nametag", "Own nametag",
+        "Your own name over your head in third person (F5), as other players see it.";
     FenrirOlderServers, "fenrir_older_servers", "Older servers",
         "Join servers of older releases too (1.20.2 to 26.2), their packets translated as ViaFabricPlus does. The version is found from the server's status.";
     FenrirPingEqualizer, "fenrir_ping_equalizer", "Ping Equalizer",
@@ -1611,6 +1644,8 @@ pub fn rows() -> Vec<Result<Opt, &'static str>> {
             FenrirHideStuckArrows,
             FenrirStreamSafe,
             FenrirOlderServers,
+            FenrirBrand,
+            FenrirOwnNametag,
             FenrirPingEqualizer,
             FenrirNameSpoof,
             FenrirSteveSkin,
@@ -1821,6 +1856,8 @@ impl Opt {
             Opt::FenrirHideStuckArrows => p.fenrir.hide_stuck_arrows,
             Opt::FenrirStreamSafe => p.fenrir.stream_safe,
             Opt::FenrirOlderServers => p.fenrir.older_servers,
+            Opt::FenrirBrand => p.fenrir.brand,
+            Opt::FenrirOwnNametag => p.fenrir.own_nametag,
             Opt::FenrirPingEqualizer => p.fenrir.ping_equalizer,
             Opt::FenrirNameSpoof => p.fenrir.name_spoof,
             Opt::FenrirSteveSkin => p.fenrir.steve_skin,
@@ -2143,6 +2180,11 @@ impl Opt {
             Opt::FenrirHideStuckArrows => p.fenrir.hide_stuck_arrows = !p.fenrir.hide_stuck_arrows,
             Opt::FenrirStreamSafe => p.fenrir.stream_safe = !p.fenrir.stream_safe,
             Opt::FenrirOlderServers => p.fenrir.older_servers = !p.fenrir.older_servers,
+            Opt::FenrirBrand => {
+                p.fenrir.brand = !p.fenrir.brand;
+                SEND_FENRIR_BRAND.store(p.fenrir.brand, std::sync::atomic::Ordering::Relaxed);
+            }
+            Opt::FenrirOwnNametag => p.fenrir.own_nametag = !p.fenrir.own_nametag,
             Opt::FenrirPingEqualizer => p.fenrir.ping_equalizer = !p.fenrir.ping_equalizer,
             Opt::FenrirNameSpoof => p.fenrir.name_spoof = !p.fenrir.name_spoof,
             Opt::FenrirSteveSkin => p.fenrir.steve_skin = !p.fenrir.steve_skin,

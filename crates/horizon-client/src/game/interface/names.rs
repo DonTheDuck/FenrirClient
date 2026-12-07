@@ -190,7 +190,7 @@ impl Game<'_> {
     /// name, while that model shows in third person. Vanilla never names the
     /// camera entity (`LivingEntityRenderer.shouldShowName`).
     fn own_name_tag(&self) -> Option<(&Mob, String)> {
-        if !self.settings.extras.own_name_tag
+        if !(self.settings.extras.own_name_tag || self.settings.extras.pvp.fenrir.own_nametag)
             || self.camera_type.is_first_person()
             || self.sleeping.is_some()
             || self.spectator()

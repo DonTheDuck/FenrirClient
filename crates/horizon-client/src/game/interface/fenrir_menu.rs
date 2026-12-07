@@ -34,6 +34,7 @@ const FENRIR: &[Tile] = &[
     Tile::Opt(Opt::FenrirHideStuckArrows),
     Tile::Opt(Opt::FenrirPingEqualizer),
     Tile::Opt(Opt::FenrirOlderServers),
+    Tile::Opt(Opt::FenrirBrand),
 ];
 const HUD: &[Tile] = &[
     Tile::Opt(Opt::HudFps),
@@ -64,6 +65,7 @@ const VISUALS: &[Tile] = &[
     Tile::Opt(Opt::FenrirFlatItems),
     Tile::Opt(Opt::FenrirFoodInfo),
     Tile::Opt(Opt::FenrirNameMark),
+    Tile::Opt(Opt::FenrirOwnNametag),
 ];
 const STREAMER: &[Tile] = &[
     Tile::Opt(Opt::FenrirStreamSafe),

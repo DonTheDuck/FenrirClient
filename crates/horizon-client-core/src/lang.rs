@@ -31,8 +31,23 @@ pub struct Language {
     /// right to left (`ClientLanguage.defaultRightToLeft`).
     bidirectional: bool,
     map: HashMap<String, String>,
+    /// Keys only this client has (Horizon's and Fenrir's own strings): a server's text resolves
+    /// them as a vanilla client would, as missing, so it can't tell the client by them.
+    client_only: std::collections::HashSet<String>,
 }
 pub const DEFAULT: &str = "en_us";
+
+thread_local! {
+    /// Set while a server's text is being resolved ([`server_text`]).
+    static SERVER_TEXT: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+/// Runs `f` resolving keys as for a server's text: this client's own keys count as missing.
+pub fn server_text<T>(f: impl FnOnce() -> T) -> T {
+    let was = SERVER_TEXT.replace(true);
+    let out = f();
+    SERVER_TEXT.set(was);
+    out
+}
 
 static CURRENT: RwLock<Option<Arc<Language>>> = RwLock::new(None);
 /// A language that only the calling thread sees, and the keys it was asked for and did not have
@@ -501,6 +516,7 @@ impl Language {
             code: code.to_owned(),
             bidirectional: false,
             map: entries.into_iter().collect(),
+            client_only: Default::default(),
         }
     }
     /// ClientLanguage.loadFrom: en_us first, then the selected language, each
@@ -530,19 +546,30 @@ impl Language {
         let sources = all.as_slice();
         let namespaces: std::collections::BTreeSet<String> =
             sources.iter().flat_map(|s| s.namespaces()).collect();
+        let mut own_keys = std::collections::HashSet::new();
+        let mut shared_keys = std::collections::HashSet::new();
         for c in codes {
             for namespace in &namespaces {
                 for (i, source) in sources.iter().enumerate() {
+                    let mut read = HashMap::new();
                     if let Some(bytes) = source.read(&format!("assets/{namespace}/lang/{c}.json")) {
-                        read_lang_file(&bytes, &mut map);
+                        read_lang_file(&bytes, &mut read);
                     }
                     // The crates' text right after the engine's own (`Bundled`, the first source).
                     if i == 0 && namespace == "horizon" {
-                        read_crate_files(crate_files, c, &mut map);
+                        read_crate_files(crate_files, c, &mut read);
                     }
+                    let keys = if namespace == "horizon" {
+                        &mut own_keys
+                    } else {
+                        &mut shared_keys
+                    };
+                    keys.extend(read.keys().cloned());
+                    map.extend(read);
                 }
             }
         }
+        let client_only = own_keys.difference(&shared_keys).cloned().collect();
         // DeprecatedTranslationsInfo.loadFromDefaultResource().applyToMap: the
         // game's own deprecated.json, not a resource pack's.
         if let Some(bytes) = sources
@@ -558,10 +585,22 @@ impl Language {
             code: code.to_owned(),
             bidirectional,
             map,
+            client_only,
         }
     }
     pub fn get(&self, key: &str) -> Option<&str> {
+        if SERVER_TEXT.get() && self.client_only.contains(key) {
+            return None;
+        }
         self.map.get(key).map(String::as_str)
+    }
+    /// [`Language::map`] without this client's own keys: what a server's components resolve with.
+    pub fn server_map(&self) -> HashMap<String, String> {
+        self.map
+            .iter()
+            .filter(|(k, _)| !self.client_only.contains(*k))
+            .map(|(k, v)| (k.clone(), v.clone()))
+            .collect()
     }
     /// The resolved map, for `horizon_protocol::text::plain`: a server's
     /// components carry keys, and the network layer resolves them with this.
@@ -787,6 +826,24 @@ mod tests {
         fn read(&self, path: &str) -> Option<Vec<u8>> {
             self.0.get(path).cloned()
         }
+    }
+    #[test]
+    fn a_servers_text_cannot_see_this_clients_own_keys() {
+        let vanilla = Mem(HashMap::from([(
+            "assets/minecraft/lang/en_us.json".to_owned(),
+            br#"{"gui.done": "Done"}"#.to_vec(),
+        )]));
+        let en = Language::load(&[&vanilla], "en_us");
+        assert_eq!(en.get("horizon.options.controller"), Some("Controller"));
+        assert_eq!(en.get("gui.done"), Some("Done"));
+        server_text(|| {
+            assert_eq!(en.get("horizon.options.controller"), None);
+            assert_eq!(en.get("gui.done"), Some("Done"));
+        });
+        assert_eq!(en.get("horizon.options.controller"), Some("Controller"));
+        let server = en.server_map();
+        assert!(server.contains_key("gui.done"));
+        assert!(!server.keys().any(|k| k.starts_with("horizon.")));
     }
     #[test]
     fn bundled_horizon_strings_follow_the_language() {

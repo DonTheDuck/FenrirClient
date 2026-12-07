@@ -1819,7 +1819,8 @@ fn receive_brand(payload: &cfg::CustomPayload, send: &ingress::Producer<Event>) 
 /// `ClientBrandRetriever.getClientModName`: vanilla's default client brand.
 fn brand() -> Vec<u8> {
     let mut w = horizon_protocol::buf::Writer::new();
-    w.string("vanilla");
+    // Fenrir: "fenrir", or "vanilla" with Say I use Fenrir off.
+    w.string(crate::pvp::client_brand());
     w.data
 }
 
@@ -1888,7 +1889,7 @@ pub fn json_text(v: &serde_json::Value, lang: &Language) -> String {
 /// language set (a dedicated server's log) reads en_us.json.
 pub fn load_language(resources: &std::path::Path) -> Language {
     if let Some(lang) = crate::lang::current() {
-        return lang.map().clone();
+        return lang.server_map();
     }
     // No language screen ran (a dedicated server's log): en_us, with
     // Horizon's own strings included — the net thread resolves keys with

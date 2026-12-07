@@ -308,12 +308,18 @@ impl Sourced {
         }
     }
     fn translate(self, key: &str, fallback: Option<&str>, args: &[Text]) -> Text {
-        let mut text = match (self.0, fallback) {
+        let resolve = || match (self.0, fallback) {
             (true, Some(fallback)) => Text::translate_with_fallback(key, fallback, args),
             (true, None) => Text::translate(key, args),
             (false, fallback) => {
                 crate::text::format_translatable_origin(key, fallback, args, self.1)
             }
+        };
+        // Fenrir: a server's keys resolve as on a vanilla client (no probing for this client).
+        let mut text = if self.1 == Origin::Remote {
+            crate::lang::server_text(resolve)
+        } else {
+            resolve()
         };
         if self.0 && self.1 == Origin::Remote {
             text.clear_origins();
