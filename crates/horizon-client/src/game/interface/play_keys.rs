@@ -29,6 +29,17 @@ impl Game<'_> {
             }
             return Ok(());
         }
+        // Fenrir: while playing, the zoom key only zooms. Its other use (B opens the emote
+        // wheel, for one) would leave the game screen and stop the zoom.
+        {
+            let f = &self.settings.extras.pvp.fenrir;
+            if f.zoom
+                && self.screen == Screen::Playing
+                && horizon_client::keybinds::key_name(raw) == Some(f.zoom_key)
+            {
+                return Ok(());
+            }
+        }
         // Fenrir: a key setting in the mod menu waiting for its key takes this one.
         if self.fenrir_menu_capture(Some(horizon_client::keybinds::key_name(key).unwrap_or(""))) {
             return Ok(());
