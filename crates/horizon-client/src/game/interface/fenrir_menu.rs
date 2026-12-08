@@ -28,6 +28,8 @@ const FENRIR: &[Tile] = &[
     Tile::Opt(Opt::FenrirCrystalOptimizer),
     Tile::Opt(Opt::FenrirAnchorOptimizer),
     Tile::Opt(Opt::FenrirNoSelfPop),
+    Tile::Opt(Opt::FenrirPopCounter),
+    Tile::Opt(Opt::FenrirDebuffReminder),
     Tile::Opt(Opt::FenrirShieldFixes),
     Tile::Opt(Opt::FenrirLegacyTilt),
     Tile::Opt(Opt::FenrirHitboxes),
@@ -68,6 +70,8 @@ const VISUALS: &[Tile] = &[
     Tile::Opt(Opt::FenrirFoodInfo),
     Tile::Opt(Opt::FenrirNameMark),
     Tile::Opt(Opt::FenrirOwnNametag),
+    Tile::Opt(Opt::FenrirTotemAnim),
+    Tile::Opt(Opt::FenrirFireOverlay),
 ];
 const STREAMER: &[Tile] = &[
     Tile::Opt(Opt::FenrirStreamSafe),

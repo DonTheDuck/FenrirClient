@@ -717,7 +717,7 @@ impl Default for Tweaks {
 }
 pub const FIRE_LOWER: (u8, u8) = (0, 80);
 pub const SHIELD_SIZES: (u8, u8) = (50, 100);
-pub const TOTEM_SIZES: (u8, u8) = (25, 100);
+pub const TOTEM_SIZES: (u8, u8) = (5, 100);
 impl Tweaks {
     /// `colour` as the glint shaders read it: `0` for vanilla's, else `0xFF` alpha over RGB in
     /// little-endian bytes (`unpack4x8unorm`'s order).
@@ -848,6 +848,20 @@ pub struct Fenrir {
     /// The FPS drop tracker (temporary): slow frames written down with what they spent their time
     /// in (`fenrir_lag.rs`).
     pub lag_tracker: bool,
+    /// Totem pop counter: Counts each player's totem pops. Resets when they die.
+    pub pop_counter: bool,
+    /// Over their head: The count after their name over their head.
+    pub pop_tag: bool,
+    /// In chat: A line in chat each time someone pops (only you see it).
+    pub pop_chat: bool,
+    /// Totem animation: The totem that fills the screen when one saves you. Off hides it; its size is under its settings.
+    pub totem_anim: bool,
+    /// Fire on screen: The flames you see while burning. Off hides them; Lower fire is under its settings.
+    pub fire_overlay: bool,
+    /// Debuff reminder: When your splash potion gives a player a debuff (Weakness, Slowness...), a timer counts it down and says when it ends.
+    pub debuff_reminder: bool,
+    /// Say in chat: A line in chat when a debuff you gave runs out (only you see it).
+    pub debuff_chat: bool,
     /// Their size, in percent.
     pub flat_item_size: u8,
     /// Motion blur: the last frames blend into this one.
@@ -913,6 +927,13 @@ impl Default for Fenrir {
             show_me: true,
             flat_items: false,
             lag_tracker: true,
+            pop_counter: true,
+            pop_tag: true,
+            pop_chat: true,
+            totem_anim: true,
+            fire_overlay: true,
+            debuff_reminder: true,
+            debuff_chat: true,
             flat_item_size: 100,
             motion_blur: false,
             blur_strength: 50,
@@ -1238,6 +1259,13 @@ impl Pvp {
             "fenrirShowMe" => f_set(&mut self.fenrir.show_me, value),
             "fenrirFlatItems" => f_set(&mut self.fenrir.flat_items, value),
             "fenrirLagTracker" => f_set(&mut self.fenrir.lag_tracker, value),
+            "fenrirPopCounter" => f_set(&mut self.fenrir.pop_counter, value),
+            "fenrirPopTag" => f_set(&mut self.fenrir.pop_tag, value),
+            "fenrirPopChat" => f_set(&mut self.fenrir.pop_chat, value),
+            "fenrirTotemAnim" => f_set(&mut self.fenrir.totem_anim, value),
+            "fenrirFireOverlay" => f_set(&mut self.fenrir.fire_overlay, value),
+            "fenrirDebuffReminder" => f_set(&mut self.fenrir.debuff_reminder, value),
+            "fenrirDebuffChat" => f_set(&mut self.fenrir.debuff_chat, value),
             "fenrirFlatItemSize" => {
                 self.fenrir.flat_item_size = num(value, FLAT_ITEM_SIZES, self.fenrir.flat_item_size)
             }
@@ -1456,7 +1484,7 @@ impl Pvp {
         );
         let _ = write!(
             out,
-            "fenrirFoodInfo:{}\nfenrirFoodSaturation:{}\nfenrirFoodPreview:{}\nfenrirFoodTooltip:{}\nfenrirShowMe:{}\nfenrirBrand:{}\nfenrirOwnNametag:{}\nfenrirZoom:{}\nfenrirZoomLevel:{}\nfenrirZoomSmooth:{}\nfenrirZoomScroll:{}\nfenrirZoomSlowTurn:{}\nfenrirZoomKey:{}\nfenrirLagTracker:{}\n",
+            "fenrirFoodInfo:{}\nfenrirFoodSaturation:{}\nfenrirFoodPreview:{}\nfenrirFoodTooltip:{}\nfenrirShowMe:{}\nfenrirBrand:{}\nfenrirOwnNametag:{}\nfenrirZoom:{}\nfenrirZoomLevel:{}\nfenrirZoomSmooth:{}\nfenrirZoomScroll:{}\nfenrirZoomSlowTurn:{}\nfenrirZoomKey:{}\nfenrirLagTracker:{}\nfenrirPopCounter:{}\nfenrirPopTag:{}\nfenrirPopChat:{}\nfenrirTotemAnim:{}\nfenrirFireOverlay:{}\nfenrirDebuffReminder:{}\nfenrirDebuffChat:{}\n",
             f.food_info,
             f.food_saturation,
             f.food_preview,
@@ -1471,6 +1499,13 @@ impl Pvp {
             f.zoom_slow_turn,
             f.zoom_key,
             f.lag_tracker,
+            f.pop_counter,
+            f.pop_tag,
+            f.pop_chat,
+            f.totem_anim,
+            f.fire_overlay,
+            f.debuff_reminder,
+            f.debuff_chat,
         );
     }
 }
@@ -1657,6 +1692,20 @@ opts! {
         "The Fenrir wolf before the names of players who use Fenrir, over their heads and in the player list.";
     FenrirShowMe, "fenrir_show_me", "Show me as Fenrir",
         "Other Fenrir players see the wolf before your name. While you play, Fenrir tells its service your Minecraft ID and when you last played, nothing else.";
+    FenrirPopCounter, "fenrir_pop_counter", "Totem pop counter",
+        "Counts each player's totem pops. Resets when they die.";
+    FenrirPopTag, "fenrir_pop_tag", "Over their head",
+        "The count after their name over their head.";
+    FenrirPopChat, "fenrir_pop_chat", "In chat",
+        "A line in chat each time someone pops (only you see it).";
+    FenrirTotemAnim, "fenrir_totem_anim", "Totem animation",
+        "The totem that fills the screen when one saves you. Off hides it; its size is under its settings.";
+    FenrirFireOverlay, "fenrir_fire_overlay", "Fire on screen",
+        "The flames you see while burning. Off hides them; Lower fire is under its settings.";
+    FenrirDebuffReminder, "fenrir_debuff_reminder", "Debuff reminder",
+        "When your splash potion gives a player a debuff (Weakness, Slowness...), a timer counts it down and says when it ends.";
+    FenrirDebuffChat, "fenrir_debuff_chat", "Say in chat",
+        "A line in chat when a debuff you gave runs out (only you see it).";
     FenrirLagTracker, "fenrir_lag_tracker", "FPS drop tracker",
         "Writes down every sudden FPS drop and what caused it, in fenrir/fps-drops.txt in the game folder. /fenrir lag shows the latest.";
     FenrirFlatItems, "fenrir_flat_items", "2D items",
@@ -1738,6 +1787,13 @@ pub fn rows() -> Vec<Result<Opt, &'static str>> {
             FenrirShowMe,
             FenrirFlatItems,
             FenrirLagTracker,
+            FenrirPopCounter,
+            FenrirPopTag,
+            FenrirPopChat,
+            FenrirTotemAnim,
+            FenrirFireOverlay,
+            FenrirDebuffReminder,
+            FenrirDebuffChat,
             FenrirFlatItemSize,
             FenrirMotionBlur,
             FenrirBlurStrength,
@@ -1855,7 +1911,12 @@ impl Opt {
             HudClockCorner => Some(HudClock),
             HudReachCorner => Some(HudReach),
             HudSpeedCorner => Some(HudSpeed),
-            FireLower | ShieldSize | TotemSize | GlintColour | ClearWater | ClearLava => None,
+            // Fenrir: the totem's size and the fire's height sit under Fenrir's switches.
+            TotemSize => Some(FenrirTotemAnim),
+            FireLower => Some(FenrirFireOverlay),
+            FenrirPopTag | FenrirPopChat => Some(FenrirPopCounter),
+            FenrirDebuffChat => Some(FenrirDebuffReminder),
+            ShieldSize | GlintColour | ClearWater | ClearLava => None,
             ViewTime | ViewWeather => None,
             ChatTimestamps | ChatCompact | ChatCopy | ChatSearch => None,
             CombatFeel | CombatIndicator | CombatSounds | CombatRules => None,
@@ -1959,6 +2020,13 @@ impl Opt {
             Opt::FenrirShowMe => p.fenrir.show_me,
             Opt::FenrirFlatItems => p.fenrir.flat_items,
             Opt::FenrirLagTracker => p.fenrir.lag_tracker,
+            Opt::FenrirPopCounter => p.fenrir.pop_counter,
+            Opt::FenrirPopTag => p.fenrir.pop_tag,
+            Opt::FenrirPopChat => p.fenrir.pop_chat,
+            Opt::FenrirTotemAnim => p.fenrir.totem_anim,
+            Opt::FenrirFireOverlay => p.fenrir.fire_overlay,
+            Opt::FenrirDebuffReminder => p.fenrir.debuff_reminder,
+            Opt::FenrirDebuffChat => p.fenrir.debuff_chat,
             Opt::FenrirMotionBlur => p.fenrir.motion_blur,
             Opt::FenrirZoom => p.fenrir.zoom,
             Opt::FenrirZoomSmooth => p.fenrir.zoom_smooth,
@@ -2226,7 +2294,7 @@ impl Opt {
             Opt::NumericEnchants => p.tweaks.numeric_enchants = !p.tweaks.numeric_enchants,
             Opt::FireLower => t.fire_lower = step_by(t.fire_lower, FIRE_LOWER, 10, back),
             Opt::ShieldSize => t.shield_size = step_by(t.shield_size, SHIELD_SIZES, 10, back),
-            Opt::TotemSize => t.totem_size = step_by(t.totem_size, TOTEM_SIZES, 25, back),
+            Opt::TotemSize => t.totem_size = step_by(t.totem_size, TOTEM_SIZES, 5, back),
             Opt::GlintColour => t.glint = solid_or_off(t.glint),
             Opt::ClearWater => t.clear_water = !t.clear_water,
             Opt::ClearLava => t.clear_lava = !t.clear_lava,
@@ -2295,6 +2363,13 @@ impl Opt {
             Opt::FenrirShowMe => p.fenrir.show_me = !p.fenrir.show_me,
             Opt::FenrirFlatItems => p.fenrir.flat_items = !p.fenrir.flat_items,
             Opt::FenrirLagTracker => p.fenrir.lag_tracker = !p.fenrir.lag_tracker,
+            Opt::FenrirPopCounter => p.fenrir.pop_counter = !p.fenrir.pop_counter,
+            Opt::FenrirPopTag => p.fenrir.pop_tag = !p.fenrir.pop_tag,
+            Opt::FenrirPopChat => p.fenrir.pop_chat = !p.fenrir.pop_chat,
+            Opt::FenrirTotemAnim => p.fenrir.totem_anim = !p.fenrir.totem_anim,
+            Opt::FenrirFireOverlay => p.fenrir.fire_overlay = !p.fenrir.fire_overlay,
+            Opt::FenrirDebuffReminder => p.fenrir.debuff_reminder = !p.fenrir.debuff_reminder,
+            Opt::FenrirDebuffChat => p.fenrir.debuff_chat = !p.fenrir.debuff_chat,
             Opt::FenrirMotionBlur => p.fenrir.motion_blur = !p.fenrir.motion_blur,
             Opt::FenrirBlurTurning => p.fenrir.blur_turning = !p.fenrir.blur_turning,
             Opt::FenrirBlurSteady => p.fenrir.blur_steady = !p.fenrir.blur_steady,
@@ -2458,7 +2533,7 @@ mod tests {
         assert_eq!(p.crosshair.hover, Some(Colour::Inverted));
         // From vanilla's values, one click: the overlays' sizes wrap to their smallest.
         let t = p.tweaks;
-        assert_eq!((t.fire_lower, t.shield_size, t.totem_size), (10, 50, 25));
+        assert_eq!((t.fire_lower, t.shield_size, t.totem_size), (10, 50, 5));
         assert_eq!(t.glint, Some(Colour::White));
         assert!(t.clear_water && t.clear_lava);
         assert_eq!(

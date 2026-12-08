@@ -15,6 +15,8 @@ impl Game<'_> {
         if self.native_input.claimant(&held.item).is_some() {
             return false;
         }
+        // Fenrir's debuff reminder: this player's splash potion.
+        self.fenrir_potion_thrown(&held);
         let seq = self.next_sequence();
         self.send(S::UseItem(play::UseItem {
             hand: hand_id(hand),

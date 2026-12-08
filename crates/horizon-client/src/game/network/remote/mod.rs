@@ -6181,6 +6181,7 @@ impl Game<'_> {
     /// One client tick while connected (Minecraft.tick with a ClientLevel).
     pub(super) fn tick_remote(&mut self) -> Result<()> {
         self.fenrir_tick();
+        self.fenrir_pvp_tick();
         self.ping_equalizer_tick();
         self.fenrir_extras_tick();
         self.fenrir_presence_tick();
@@ -9881,7 +9882,7 @@ impl Game<'_> {
         Some(r.glowing.contains(&(id as i32)))
     }
     /// The profile name of another player the server sent, by entity id.
-    pub(super) fn remote_player_name(&self, id: u32) -> Option<&str> {
+    pub(in crate::game) fn remote_player_name(&self, id: u32) -> Option<&str> {
         let r = self.remote.as_ref()?;
         r.level_player_name(id as i32, &r.player_uuid(id)?)
     }

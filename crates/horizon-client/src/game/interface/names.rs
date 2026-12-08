@@ -401,9 +401,13 @@ impl Game<'_> {
                 shown = self.player_text(&name, uuid);
             }
             let shown = shown.resolve_legacy();
-            let shown = text
+            let mut shown = text
                 .map(|text| Text::untrusted(text).resolve_legacy())
                 .unwrap_or(shown);
+            // Fenrir's totem pop counter after the name.
+            if player && let Some(pops) = self.fenrir_pop_suffix(m.id as i32) {
+                shown = shown.append(pops);
+            }
             let mut lines = Vec::new();
             // EntityRenderer.extractNameTags: the score shows within the
             // per-entity below-name distance (10 by default), under the name.

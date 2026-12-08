@@ -244,10 +244,18 @@ impl Game<'_> {
     }
     /// The totem animation's scale (1 is vanilla's).
     pub(in crate::game) fn pvp_totem_scale(&self) -> f32 {
+        // Fenrir: Totem animation off hides it.
+        if !self.settings.extras.pvp.fenrir.totem_anim {
+            return 0.0;
+        }
         f32::from(self.settings.extras.pvp.tweaks.totem_size) / 100.0
     }
     /// How far the first-person fire overlay is lowered, as a fraction (0 is vanilla's).
     pub(in crate::game) fn pvp_fire_lower(&self) -> f32 {
+        // Fenrir: Fire on screen off moves the flames well below the screen.
+        if !self.settings.extras.pvp.fenrir.fire_overlay {
+            return 10.0;
+        }
         f32::from(self.settings.extras.pvp.tweaks.fire_lower) / 100.0
     }
     /// Lava's fog as with fire resistance, and water's as fully adapted.

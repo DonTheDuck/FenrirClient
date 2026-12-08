@@ -4934,6 +4934,8 @@ impl Game<'_> {
                 };
                 // Fenrir's food info over the hunger bar.
                 self.food_info_draws(&inputs, &mut draws);
+                // Fenrir's debuff timers beside the hotbar.
+                self.fenrir_debuff_draws(wi, hi, &mut draws);
                 self.keep_status_rows(&draws, wi, hi);
                 // The rows draw in one pass here, so a mod's `player_health`
                 // layer stands for the armor, food and air rows too.

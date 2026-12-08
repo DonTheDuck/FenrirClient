@@ -69,6 +69,8 @@ pub(in crate::game) struct FenrirState {
     pub(in crate::game) lag: super::fenrir_lag::LagTracker,
     /// What the crystal optimizer did this session, for `/fenrir crystals`.
     pub(in crate::game) crystal_stats: CrystalStats,
+    /// Totem pops and debuff timers (`interface/fenrir_pvp.rs`).
+    pub(in crate::game) pvp: super::fenrir_pvp::PvpTrack,
 }
 
 /// The crystal optimizer's record this session (`/fenrir crystals`): why hits were or weren't
@@ -86,6 +88,13 @@ pub(in crate::game) struct CrystalStats {
     pub confirmed: u32,
     /// Ticks from the hit to the server's removal, summed over `confirmed`.
     pub confirm_ticks: u64,
+    /// Removals that came after the prediction had given up, and their ticks summed.
+    pub late: u32,
+    pub late_ticks: u64,
+    /// Hits whose prediction gave up, by crystal: the tick of the hit (for `late`).
+    pub expired: HashMap<u32, u64>,
+    /// How long this server takes to remove a hit crystal, in ticks: an average of what it did.
+    pub learned: Option<f32>,
 }
 
 /// Whether `m` holds a shield up, as Combat Hitboxes+ reads it: using an item with a shield in
@@ -187,7 +196,14 @@ impl Game<'_> {
         }
         let ping = self.own_latency().unwrap_or(0).max(0);
         let ticks = (f64::from(ping) * 1.5 / 50.0).ceil() as i64 + 6;
-        ticks.clamp(8, 30) as u64
+        // Fenrir: a server slower than its ping says (a busy one, or one behind a version
+        // translator) gets the time it has been taking, and a little more.
+        let learned = self
+            .fenrir
+            .crystal_stats
+            .learned
+            .map_or(0, |t| (f64::from(t) * 1.5).ceil() as i64 + 3);
+        ticks.max(learned).clamp(8, 60) as u64
     }
 
     /// `AttackDamage.breaksCrystal`: the hit does damage: 1, the weapon, Strength (unless it
@@ -276,9 +292,23 @@ impl Game<'_> {
     pub(in crate::game) fn fenrir_hold_crystal(&mut self, id: i32) {
         let id = id as u32;
         let prediction = self.fenrir.predicted.remove(&id);
-        if let Some(p) = &prediction {
-            self.fenrir.crystal_stats.confirmed += 1;
-            self.fenrir.crystal_stats.confirm_ticks += self.fenrir.ticks - p.at;
+        let now = self.fenrir.ticks;
+        let stats = &mut self.fenrir.crystal_stats;
+        let took = if let Some(p) = &prediction {
+            stats.confirmed += 1;
+            stats.confirm_ticks += now - p.at;
+            Some(now - p.at)
+        } else if let Some(at) = stats.expired.remove(&id) {
+            stats.late += 1;
+            stats.late_ticks += now - at;
+            log::info!("Fenrir crystal {id}: the server removed it {} ticks after the hit, after the prediction gave up", now - at);
+            Some(now - at)
+        } else {
+            None
+        };
+        if let Some(took) = took {
+            let took = took as f32;
+            stats.learned = Some(stats.learned.map_or(took, |l| l + (took - l) * 0.3));
         }
         let Some(crystal) = self.crystals.iter().find(|c| c.id == id) else {
             return;
@@ -320,9 +350,16 @@ impl Game<'_> {
             let keep = now < p.until && crystals.iter().any(|c| c.id == *id);
             if !keep && now >= p.until {
                 stats.timed_out += 1;
+                stats.expired.insert(*id, p.at);
+                log::info!(
+                    "Fenrir crystal {id}: no removal from the server {} ticks after the hit; showing it again",
+                    now - p.at
+                );
             }
             keep
         });
+        // Hits given up on more than 10 seconds ago won't be heard of.
+        stats.expired.retain(|_, at| now - *at < 200);
         self.fenrir.held.retain(|(_, until)| now < *until);
         for (c, _) in &mut self.fenrir.held {
             c.time += 1;
@@ -332,6 +369,7 @@ impl Game<'_> {
     /// A new play session (`ClientboundLoginPacket`): the server's choices start over, and a
     /// server that isn't this window's own learns the optimizer's version.
     pub(in crate::game) fn fenrir_joined(&mut self) {
+        self.fenrir_pvp_reset();
         self.fenrir.predicted.clear();
         self.fenrir.held.clear();
         self.fenrir.opted_out = false;

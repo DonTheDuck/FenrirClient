@@ -60,7 +60,7 @@ impl Game<'_> {
                 }
                 None => say(self, "Fenrir: a name is 1 to 16 characters, no spaces.".into()),
             },
-            (Some("crystals"), _) => {
+            (Some("crystals" | "crystal"), _) => {
                 let s = &self.fenrir.crystal_stats;
                 let avg = if s.confirmed > 0 {
                     format!("{:.0} ms", s.confirm_ticks as f64 * 50.0 / f64::from(s.confirmed))
@@ -82,6 +82,16 @@ impl Game<'_> {
                         s.refused,
                         s.timed_out,
                         self.own_latency().unwrap_or(0)
+                    ),
+                    format!(
+                        "Removed after giving up: {}{}. This server takes about {} to remove a crystal.",
+                        s.late,
+                        if s.late > 0 {
+                            format!(" ({:.0} ms on average)", s.late_ticks as f64 * 50.0 / f64::from(s.late))
+                        } else {
+                            String::new()
+                        },
+                        s.learned.map_or("-".into(), |t| format!("{:.0} ms", t * 50.0))
                     ),
                 ];
                 for line in lines {

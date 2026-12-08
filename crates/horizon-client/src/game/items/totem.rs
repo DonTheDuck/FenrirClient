@@ -137,6 +137,8 @@ impl Game<'_> {
     /// Entity event 35 from a server, for this client's own player or an
     /// entity it draws.
     pub(super) fn remote_totem(&mut self, id: i32) {
+        // Fenrir's totem pop counter.
+        self.fenrir_totem_popped(id);
         if let Some((target, bounds)) = self.remote_tracking_body(id) {
             self.totem_event(
                 target,
@@ -222,6 +224,9 @@ impl Game<'_> {
         );
         // PvP & HUD's totem animation size (100% is vanilla's), about the item's centre.
         let size = self.pvp_totem_scale();
+        if size <= 0.0 {
+            return;
+        }
         let pose = pose * glam::Mat4::from_scale(glam::Vec3::splat(size));
         self.submit_item_lit(&state, to_world * pose, vertex_light(0xFF), lights, out);
     }

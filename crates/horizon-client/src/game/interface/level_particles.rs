@@ -443,6 +443,10 @@ impl Game<'_> {
     }
     /// Queue and play level event `id` at `pos` (`Level.levelEvent`).
     pub(super) fn level_event_at(&mut self, id: i32, pos: [i32; 3], data: i32) {
+        // Fenrir's debuff reminder: a splash potion's (its colour in `data`).
+        if matches!(id, 2002 | 2007) {
+            self.fenrir_potion_splashed(pos, data);
+        }
         self.level_event_from(None, id, pos, data);
     }
 
