@@ -1567,6 +1567,14 @@ fn receive_application(
             // A Horizon server from before the negotiation may still send on a channel this
             // side declares (attachment sync goes to every Horizon-branded client): skip it,
             // since nothing was negotiated to read it with.
+            // Fenrir: a server that never negotiated Horizon's payloads sending on one of
+            // Horizon's channels is probing for the client (mcpvp.club sends horizon:payloads).
+            // A vanilla client ignores a channel it doesn't know; so does this one, instead of
+            // dropping the connection over it.
+            Err(failure) if matches!(failure.error, mod_api::PayloadSendError::NotNegotiated) => {
+                log::debug!("Ignoring {} from a server that negotiated nothing", failure.id.0);
+                return Ok(None);
+            }
             Err(failure) => {
                 let silent = endpoint
                     .transport()

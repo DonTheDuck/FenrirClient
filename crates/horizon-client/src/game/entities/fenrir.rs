@@ -67,6 +67,25 @@ pub(in crate::game) struct FenrirState {
     pub(in crate::game) zoom_steps: i32,
     /// The FPS drop tracker (`fenrir_lag.rs`).
     pub(in crate::game) lag: super::fenrir_lag::LagTracker,
+    /// What the crystal optimizer did this session, for `/fenrir crystals`.
+    pub(in crate::game) crystal_stats: CrystalStats,
+}
+
+/// The crystal optimizer's record this session (`/fenrir crystals`): why hits were or weren't
+/// predicted, and how long the server took to take a hit crystal away.
+#[derive(Default, Debug)]
+pub(in crate::game) struct CrystalStats {
+    pub hits: u32,
+    pub predicted: u32,
+    pub off: u32,
+    pub opted_out: u32,
+    pub no_damage: u32,
+    pub unknown_entity: u32,
+    pub refused: u32,
+    pub timed_out: u32,
+    pub confirmed: u32,
+    /// Ticks from the hit to the server's removal, summed over `confirmed`.
+    pub confirm_ticks: u64,
 }
 
 /// Whether `m` holds a shield up, as Combat Hitboxes+ reads it: using an item with a shield in
@@ -193,13 +212,30 @@ impl Game<'_> {
     /// After this player's attack packet on entity `id` (`MultiPlayerGameMode.attack`): a crystal
     /// it breaks is predicted gone.
     pub(in crate::game) fn fenrir_crystal_attacked(&mut self, id: i32) {
-        if !self.crystal_optimizer_on() || !self.hit_breaks_crystal() {
+        let is_crystal = self.crystals.iter().any(|c| c.id == id as u32);
+        let s = &mut self.fenrir.crystal_stats;
+        s.hits += 1;
+        if !self.settings.extras.pvp.fenrir.crystal_optimizer {
+            s.off += 1;
+            return;
+        }
+        if self.fenrir.opted_out {
+            s.opted_out += 1;
+            return;
+        }
+        if !is_crystal {
+            s.unknown_entity += 1;
+            return;
+        }
+        if !self.hit_breaks_crystal() {
+            self.fenrir.crystal_stats.no_damage += 1;
             return;
         }
         let id = id as u32;
-        if !self.crystals.iter().any(|c| c.id == id) || self.fenrir.predicted.contains_key(&id) {
+        if self.fenrir.predicted.contains_key(&id) {
             return;
         }
+        self.fenrir.crystal_stats.predicted += 1;
         let sequence = self.block_sequence();
         let at = self.fenrir.ticks;
         let until = at + self.crystal_confirm_ticks();
@@ -240,6 +276,10 @@ impl Game<'_> {
     pub(in crate::game) fn fenrir_hold_crystal(&mut self, id: i32) {
         let id = id as u32;
         let prediction = self.fenrir.predicted.remove(&id);
+        if let Some(p) = &prediction {
+            self.fenrir.crystal_stats.confirmed += 1;
+            self.fenrir.crystal_stats.confirm_ticks += self.fenrir.ticks - p.at;
+        }
         let Some(crystal) = self.crystals.iter().find(|c| c.id == id) else {
             return;
         };
@@ -262,9 +302,11 @@ impl Game<'_> {
     /// the crystal is still there, so it refused the hit: it shows again.
     pub(in crate::game) fn fenrir_block_ack(&mut self, sequence: i32) {
         let crystals = &self.crystals;
+        let before = self.fenrir.predicted.len();
         self.fenrir
             .predicted
             .retain(|id, p| !(p.sequence < sequence && crystals.iter().any(|c| c.id == *id)));
+        self.fenrir.crystal_stats.refused += (before - self.fenrir.predicted.len()) as u32;
     }
 
     /// Each client tick: predictions the server didn't settle in time end, and held crystals
@@ -273,9 +315,14 @@ impl Game<'_> {
         self.fenrir.ticks += 1;
         let now = self.fenrir.ticks;
         let crystals = &self.crystals;
-        self.fenrir
-            .predicted
-            .retain(|id, p| now < p.until && crystals.iter().any(|c| c.id == *id));
+        let stats = &mut self.fenrir.crystal_stats;
+        self.fenrir.predicted.retain(|id, p| {
+            let keep = now < p.until && crystals.iter().any(|c| c.id == *id);
+            if !keep && now >= p.until {
+                stats.timed_out += 1;
+            }
+            keep
+        });
         self.fenrir.held.retain(|(_, until)| now < *until);
         for (c, _) in &mut self.fenrir.held {
             c.time += 1;

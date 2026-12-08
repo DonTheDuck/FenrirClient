@@ -60,6 +60,34 @@ impl Game<'_> {
                 }
                 None => say(self, "Fenrir: a name is 1 to 16 characters, no spaces.".into()),
             },
+            (Some("crystals"), _) => {
+                let s = &self.fenrir.crystal_stats;
+                let avg = if s.confirmed > 0 {
+                    format!("{:.0} ms", s.confirm_ticks as f64 * 50.0 / f64::from(s.confirmed))
+                } else {
+                    "-".into()
+                };
+                let lines = [
+                    format!(
+                        "Fenrir crystals this session: {} hits on things, {} crystal breaks predicted.",
+                        s.hits, s.predicted
+                    ),
+                    format!(
+                        "Not predicted: optimizer off {}, server turned it off {}, hit wasn't a known crystal {}, hit too weak {}.",
+                        s.off, s.opted_out, s.unknown_entity, s.no_damage
+                    ),
+                    format!(
+                        "Server answers: removed {} (after {avg} on average), refused {}, no answer in time {}. Ping {} ms.",
+                        s.confirmed,
+                        s.refused,
+                        s.timed_out,
+                        self.own_latency().unwrap_or(0)
+                    ),
+                ];
+                for line in lines {
+                    say(self, line);
+                }
+            }
             (Some("lag"), _) => {
                 let t = &self.fenrir.lag;
                 if !self.settings.extras.pvp.fenrir.lag_tracker {
@@ -79,7 +107,7 @@ impl Game<'_> {
             }
             _ => say(
                 self,
-                "Fenrir: /fenrir name <name> shows your name as another on your screen; /fenrir name off; /fenrir lag shows the latest FPS drops".into(),
+                "Fenrir: /fenrir name <name> shows your name as another on your screen; /fenrir name off; /fenrir lag shows the latest FPS drops; /fenrir crystals shows what the crystal optimizer did".into(),
             ),
         }
         true

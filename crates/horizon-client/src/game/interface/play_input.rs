@@ -166,6 +166,15 @@ impl Game<'_> {
         pressed: bool,
         repeat: bool,
     ) -> Result<()> {
+        // Fenrir: a key setting waiting for its key (Zoom key) takes the key as pressed, before
+        // the bindings: a key whose own mapping was moved away (B, once the emote key went)
+        // would otherwise reach nothing.
+        if pressed
+            && !repeat
+            && self.fenrir_menu_capture(Some(horizon_client::keybinds::key_name(key).unwrap_or("")))
+        {
+            return Ok(());
+        }
         for mapped in self.settings.keys.translate_all(key) {
             match mapped {
                 Ok(k) => {
