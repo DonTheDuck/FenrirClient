@@ -4235,6 +4235,15 @@ impl Game<'_> {
                 let me = self.remote.as_ref().map(|r| r.entity_id);
                 let own = me == Some(p.id);
                 self.pvp_hurt(p.id, own, p.direct.map(|d| Some(d) == me));
+                // Fenrir's debuff reminder: this player's arrow hit someone.
+                if !own
+                    && p.cause.is_some()
+                    && p.cause == me
+                    && let Some(direct) = p.direct
+                    && Some(direct) != me
+                {
+                    self.fenrir_arrow_hit(p.id);
+                }
                 if own {
                     // For `events`: this client has no combat tracker of its own here.
                     let cause = self.remote.as_ref().and_then(|r| {
@@ -9005,6 +9014,15 @@ impl Game<'_> {
     /// player itself). Vanilla reaches it both when the use key is let go and,
     /// in the same tick, when a keybind opens a screen.
     fn release_remote_use(&mut self) {
+        // Fenrir's debuff reminder: a bow let go shoots its ammunition (a tipped arrow?).
+        if let Some((slot, _)) = self.using
+            && let Some(stack) = self.stack_in(slot).cloned()
+            && &*stack.item == "minecraft:bow"
+            && let Some(ammo) = self.projectile_slot("minecraft:bow")
+            && let Some(arrow) = self.stack_in(ammo).cloned()
+        {
+            self.fenrir_arrow_shot(&arrow);
+        }
         self.send_action(6);
         // a mod's Stop may skip the item's release, and a mod's own release follows.
         let hand = self.used_hand();

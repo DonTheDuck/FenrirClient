@@ -31,8 +31,14 @@ pub(in crate::game) struct Debuff {
     ends: Instant,
 }
 
+/// How long an arrow shot is still taken as the one that hits.
+const ARROW_WINDOW: Duration = Duration::from_secs(8);
+
 #[derive(Default)]
 pub(in crate::game) struct PvpTrack {
+    /// Tipped arrows this player shot, oldest first: their harmful effects (an arrow's last
+    /// an eighth of the potion's, `Arrow.doPostHurtEffects`).
+    arrows: std::collections::VecDeque<Throw>,
     /// Totem pops by entity id (a player's id changes when they respawn, so a life's count ends
     /// with it).
     pops: HashMap<i32, u32>,
@@ -119,6 +125,81 @@ impl Game<'_> {
             color,
             effects,
             at: now,
+        });
+    }
+
+    /// This player shoots an arrow: a tipped one's harmful effects wait for it to hit.
+    pub(in crate::game) fn fenrir_arrow_shot(&mut self, stack: &horizon_client::items::ItemStack) {
+        if !self.settings.extras.pvp.fenrir.debuff_reminder {
+            return;
+        }
+        let now = Instant::now();
+        let t = &mut self.fenrir.pvp;
+        t.arrows.retain(|a| now - a.at < ARROW_WINDOW);
+        if &*stack.item != "minecraft:tipped_arrow" {
+            // A plain arrow still flies: its hit isn't a tipped one's.
+            t.arrows.push_back(Throw {
+                color: 0,
+                effects: Vec::new(),
+                at: now,
+            });
+            return;
+        }
+        let effects: Vec<_> = horizon_client::brewing::contents_effects(stack)
+            .into_iter()
+            .filter(|(id, _, _)| {
+                horizon_client_core::potions::effect(id).is_some_and(|e| {
+                    !e.instant && e.category == horizon_client_core::potions::Category::Harmful
+                })
+            })
+            .map(|(id, duration, amplifier)| (id, (duration / 8).max(1), amplifier))
+            .collect();
+        t.arrows.push_back(Throw {
+            color: 0,
+            effects,
+            at: now,
+        });
+    }
+
+    /// This player's arrow hit `target`: the oldest arrow in flight is taken as the one, and its
+    /// debuffs start on them if they are a player.
+    pub(in crate::game) fn fenrir_arrow_hit(&mut self, target: i32) {
+        if !self.settings.extras.pvp.fenrir.debuff_reminder {
+            return;
+        }
+        let now = Instant::now();
+        let t = &mut self.fenrir.pvp;
+        t.arrows.retain(|a| now - a.at < ARROW_WINDOW);
+        let Some(arrow) = t.arrows.pop_front() else {
+            return;
+        };
+        let Some(name) = self.fenrir_player_name(target) else {
+            return;
+        };
+        for (effect, ticks, amplifier) in arrow.effects {
+            if ticks <= 20 {
+                continue;
+            }
+            self.fenrir_debuff_start(target, &name, effect, amplifier, now + Duration::from_millis(ticks as u64 * 50));
+        }
+    }
+
+    fn fenrir_debuff_start(
+        &mut self,
+        target: i32,
+        name: &str,
+        effect: &'static str,
+        amplifier: i32,
+        ends: Instant,
+    ) {
+        let list = &mut self.fenrir.pvp.debuffs;
+        list.retain(|b| !(b.target == target && b.effect == effect));
+        list.push(Debuff {
+            target,
+            name: name.to_owned(),
+            effect,
+            amplifier,
+            ends,
         });
     }
 

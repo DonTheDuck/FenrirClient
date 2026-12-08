@@ -17,6 +17,14 @@ impl Game<'_> {
         }
         // Fenrir's debuff reminder: this player's splash potion.
         self.fenrir_potion_thrown(&held);
+        // Fenrir's debuff reminder: a loaded crossbow shoots what it holds (tipped arrows?).
+        if &*held.item == "minecraft:crossbow"
+            && let Some(data) = held.data()
+        {
+            for arrow in data.charged.clone() {
+                self.fenrir_arrow_shot(&arrow);
+            }
+        }
         let seq = self.next_sequence();
         self.send(S::UseItem(play::UseItem {
             hand: hand_id(hand),

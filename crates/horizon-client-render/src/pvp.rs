@@ -858,7 +858,7 @@ pub struct Fenrir {
     pub totem_anim: bool,
     /// Fire on screen: The flames you see while burning. Off hides them; Lower fire is under its settings.
     pub fire_overlay: bool,
-    /// Debuff reminder: When your splash potion gives a player a debuff (Weakness, Slowness...), a timer counts it down and says when it ends.
+    /// Debuff reminder: When your tipped arrow or splash potion gives a player a debuff (Weakness, Slowness...), a timer counts it down from the hit and says when it ends.
     pub debuff_reminder: bool,
     /// Say in chat: A line in chat when a debuff you gave runs out (only you see it).
     pub debuff_chat: bool,
@@ -1703,7 +1703,7 @@ opts! {
     FenrirFireOverlay, "fenrir_fire_overlay", "Fire on screen",
         "The flames you see while burning. Off hides them; Lower fire is under its settings.";
     FenrirDebuffReminder, "fenrir_debuff_reminder", "Debuff reminder",
-        "When your splash potion gives a player a debuff (Weakness, Slowness...), a timer counts it down and says when it ends.";
+        "When your tipped arrow or splash potion gives a player a debuff (Weakness, Slowness...), a timer counts it down from the hit and says when it ends.";
     FenrirDebuffChat, "fenrir_debuff_chat", "Say in chat",
         "A line in chat when a debuff you gave runs out (only you see it).";
     FenrirLagTracker, "fenrir_lag_tracker", "FPS drop tracker",

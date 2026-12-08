@@ -952,7 +952,7 @@
   "horizon.pvp.fenrir_fire_overlay": "Fire on screen",
   "horizon.pvp.fenrir_fire_overlay.tooltip": "The flames you see while burning. Off hides them; Lower fire is under its settings.",
   "horizon.pvp.fenrir_debuff_reminder": "Debuff reminder",
-  "horizon.pvp.fenrir_debuff_reminder.tooltip": "When your splash potion gives a player a debuff (Weakness, Slowness...), a timer counts it down and says when it ends.",
+  "horizon.pvp.fenrir_debuff_reminder.tooltip": "When your tipped arrow or splash potion gives a player a debuff (Weakness, Slowness...), a timer counts it down from the hit and says when it ends.",
   "horizon.pvp.fenrir_debuff_chat": "Say in chat",
   "horizon.pvp.fenrir_debuff_chat.tooltip": "A line in chat when a debuff you gave runs out (only you see it).",
   "horizon.pvp.fenrir_lag_tracker": "FPS drop tracker",
