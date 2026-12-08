@@ -412,8 +412,12 @@ impl Session {
                     // runs another ("Outdated server! I'm still on 1.21.11", common behind
                     // ViaVersion) is joined again, at once, as the version it named.
                     tries += 1;
+                    // The refusal can come while logging in or while configuring (the latter
+                    // reads as an error here): either names the version.
+                    let reason = match &result {
+                        Ok(reason) | Err(reason) => reason,
+                    };
                     if tries < 3
-                        && let Ok(reason) = &result
                         && let Some(version) = named_version(&reason.text)
                         && remember_version(&address_owned, version)
                     {
@@ -1044,6 +1048,9 @@ fn run(
     recorder: &RecorderSlot,
     payloads: &Arc<crate::raw_payloads::Transport>,
 ) -> Result<Reason, Reason> {
+    // Fenrir: this client's own world or a friend's tunnel is a Horizon server; any other
+    // hears nothing on Horizon's channels until it says it is one (`configure`).
+    OWN_SERVER.set(local.is_some() || address.starts_with(FRIEND));
     let (host, port, mut c) = if let Some(pipe) = local {
         (address.to_owned(), 0, Connection::local(pipe))
     } else {
@@ -1594,6 +1601,13 @@ fn receive_application(
     }
 }
 
+thread_local! {
+    /// Whether this thread's connection is to this client's own world or a friend's (Fenrir):
+    /// only those, and servers whose brand says Horizon, hear on Horizon's channels. Tests and
+    /// other callers that never say are treated as Horizon's own.
+    static OWN_SERVER: std::cell::Cell<bool> = const { std::cell::Cell::new(true) };
+}
+
 /// The configuration phase: registries, tags and known packs until the
 /// server finishes it (ClientConfigurationPacketListenerImpl).
 fn configure(
@@ -1649,9 +1663,14 @@ fn configure(
                    server_build: &Option<String>| {
         negotiation_refused(initial, server_build.as_deref(), &error.to_string())
     };
+    // Fenrir: a server is Horizon's when it is this client's own or a friend's, or once its
+    // brand says so. Until then Horizon's channels stay silent both ways, as on vanilla: a
+    // server can't learn the client by asking on them, or by hearing them unasked.
+    let mut horizon = OWN_SERVER.get();
     // With only engine declarations the client waits for the server's query, so a vanilla
     // server is sent nothing new.
-    if payloads.local.has_mod_declarations()
+    if horizon
+        && payloads.local.has_mod_declarations()
         && let Some(control) = negotiation.initial()
     {
         send_control(control, &mut build_sent)?;
@@ -1664,11 +1683,13 @@ fn configure(
             .map_err(|e| Reason::plain(connection_lost(e, lang)))?
         {
             cfg::Clientbound::KeepAlive(k) => reply(cfg::Serverbound::KeepAlive(k))?,
-            cfg::Clientbound::CustomPayload(p) if p.channel == crate::build_mismatch::CHANNEL => {
+            cfg::Clientbound::CustomPayload(p)
+                if horizon && p.channel == crate::build_mismatch::CHANNEL =>
+            {
                 server_build = crate::build_mismatch::decode(&p.data);
             }
             cfg::Clientbound::CustomPayload(p)
-                if p.channel == horizon_protocol::payload_negotiation::CHANNEL =>
+                if horizon && p.channel == horizon_protocol::payload_negotiation::CHANNEL =>
             {
                 let control = horizon_protocol::payload_negotiation::Control::decode(&p.data)
                     .map_err(|error| refused(error, &server_build))?;
@@ -1682,7 +1703,9 @@ fn configure(
                     payloads.accept(accepted).map_err(Reason::plain)?;
                 }
             }
-            cfg::Clientbound::CustomPayload(p) if p.channel == crate::content_identity::CHANNEL => {
+            cfg::Clientbound::CustomPayload(p)
+                if horizon && p.channel == crate::content_identity::CHANNEL =>
+            {
                 let hash =
                     crate::content_identity::identity(resources.root(), resources.defaults())
                         .map_err(|_| {
@@ -1696,14 +1719,16 @@ fn configure(
                     data: hash.to_vec(),
                 }))?;
             }
-            cfg::Clientbound::CustomPayload(p) if crate::viewed_levels_net::asked(&p) => {
+            cfg::Clientbound::CustomPayload(p) if horizon && crate::viewed_levels_net::asked(&p) => {
                 reply(crate::viewed_levels_net::answer(&p.data).map_err(Reason::plain)?)?
             }
-            cfg::Clientbound::CustomPayload(p) if crate::menu_extra_net::asked(&p) => {
+            cfg::Clientbound::CustomPayload(p) if horizon && crate::menu_extra_net::asked(&p) => {
                 reply(crate::menu_extra_net::answer(&p.data).map_err(Reason::plain)?)?;
                 registries.menu_extra_revision = horizon_protocol::menu_extra::REVISION;
             }
-            cfg::Clientbound::CustomPayload(p) if p.channel == crate::datapack_net::CHANNEL => {
+            cfg::Clientbound::CustomPayload(p)
+                if horizon && p.channel == crate::datapack_net::CHANNEL =>
+            {
                 crate::datapack_net::accept_chunk(&p.data).map_err(Reason::plain)?;
             }
             cfg::Clientbound::CustomPayload(p) => {
@@ -1731,6 +1756,7 @@ fn configure(
                         .as_deref()
                         == Some("horizon")
                 {
+                    horizon = true;
                     if let Some(control) = negotiation.require_protocol() {
                         send_control(control, &mut build_sent)?;
                     }

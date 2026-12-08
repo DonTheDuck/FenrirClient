@@ -41,6 +41,10 @@ thread_local! {
     /// Set while a server's text is being resolved ([`server_text`]).
     static SERVER_TEXT: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
+/// Whether a server's text is being resolved now ([`server_text`]).
+pub fn in_server_text() -> bool {
+    SERVER_TEXT.get()
+}
 /// Runs `f` resolving keys as for a server's text: this client's own keys count as missing.
 pub fn server_text<T>(f: impl FnOnce() -> T) -> T {
     let was = SERVER_TEXT.replace(true);

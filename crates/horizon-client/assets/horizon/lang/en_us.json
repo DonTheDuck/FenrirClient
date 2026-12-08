@@ -977,7 +977,7 @@
   "horizon.fenrir.food.hunger": "hunger",
   "horizon.fenrir.food.saturation": "saturation",
   "horizon.pvp.fenrir_brand": "Say I use Fenrir",
-  "horizon.pvp.fenrir_brand.tooltip": "Servers see this client as Fenrir. Turn it off for servers that only let vanilla clients in: they then see vanilla.",
+  "horizon.pvp.fenrir_brand.tooltip": "Servers see this client as Fenrir, and Fenrir's extras (the wolf, crystal optimizer, ping equalizer) talk to servers that support them. Turn it off for servers that only let vanilla clients in: they then see vanilla.",
   "horizon.pvp.fenrir_own_nametag": "Own nametag",
   "horizon.pvp.fenrir_own_nametag.tooltip": "Your own name over your head in third person (F5), as other players see it.",
   "horizon.pvp.fenrir_show_me": "Show me as Fenrir",

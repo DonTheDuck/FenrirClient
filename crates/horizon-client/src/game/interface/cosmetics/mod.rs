@@ -70,6 +70,7 @@ fn send_emote(
 }
 
 /// The emotes the signed-in account owns, for the wheel (none signed in: none).
+#[allow(dead_code)] // Fenrir: the emote wheel that used it is gone.
 fn load_owned_emotes(
     kept: &std::sync::Mutex<horizon_cosmetics::account::Kept>,
 ) -> Result<Vec<horizon_cosmetics::account::OwnedEmote>, String> {
@@ -902,6 +903,7 @@ impl Game<'_> {
 
     /// Asks the service which emotes the account owns, for the wheel: when it opens, at most
     /// every 10 minutes (a folder's emotes need no asking; an offline account has none).
+    #[allow(dead_code)] // Fenrir: the emote wheel that used it is gone.
     pub(super) fn refresh_owned_emotes(&mut self) {
         const AGAIN: Duration = Duration::from_secs(600);
         let e = &mut self.cosmetics.emotes;

@@ -184,11 +184,7 @@ impl Game<'_> {
                 self.release_use_for_keybind_screen();
             }
             KeyCode::KeyL if self.screen == Screen::Advancements => self.close_advancements(),
-            // key.emote (Horizon's): the emote wheel, a tap again closes it.
-            KeyCode::KeyB if self.screen == Screen::Playing && super::cosmetics::enabled() => {
-                self.open_emote_wheel();
-            }
-            KeyCode::KeyB if self.screen == Screen::EmoteWheel => self.close_emote_wheel(None),
+            // Fenrir: Horizon's emote wheel (B) is gone; B is free to bind.
             KeyCode::Digit1
             | KeyCode::Digit2
             | KeyCode::Digit3

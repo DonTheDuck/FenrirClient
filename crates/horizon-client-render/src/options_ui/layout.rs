@@ -249,8 +249,11 @@ impl OptionsUi {
                     row: 0,
                 });
                 // Vanilla's mappings and Horizon's own (`emoteKey` in horizon-extras.txt).
-                let mut mappings: Vec<(&'static str, &'static str)> =
-                    keybinds::all_mappings().map(|(n, _, c)| (*n, *c)).collect();
+                let mut mappings: Vec<(&'static str, &'static str)> = keybinds::all_mappings()
+                    // Fenrir: Horizon's emote wheel is gone, so its key isn't listed.
+                    .filter(|(n, _, _)| *n != "key.emote")
+                    .map(|(n, _, c)| (*n, *c))
+                    .collect();
                 let query = self.settings_search.value.to_lowercase();
                 mappings.retain(|(name, _)| {
                     query.is_empty() || lang::get(name).to_lowercase().contains(&query)

@@ -1695,7 +1695,7 @@ opts! {
     FenrirFoodTooltip, "fenrir_food_tooltip", "Food in tooltips",
         "A food's hunger and saturation under its name in tooltips.";
     FenrirBrand, "fenrir_brand", "Say I use Fenrir",
-        "Servers see this client as Fenrir. Turn it off for servers that only let vanilla clients in: they then see vanilla.";
+        "Servers see this client as Fenrir, and Fenrir's extras (the wolf, crystal optimizer, ping equalizer) talk to servers that support them. Turn it off for servers that only let vanilla clients in: they then see vanilla.";
     FenrirOwnNametag, "fenrir_own_nametag", "Own nametag",
         "Your own name over your head in third person (F5), as other players see it.";
     FenrirOlderServers, "fenrir_older_servers", "Older servers",

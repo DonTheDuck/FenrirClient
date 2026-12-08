@@ -138,7 +138,9 @@ impl Game<'_> {
     pub(in crate::game) fn ping_equalizer_joined(&mut self) {
         self.fenrir.pe_last_message.clear();
         pe::reset_server_control();
-        if !self.settings.extras.pvp.fenrir.ping_equalizer {
+        // With Say I use Fenrir off the server hears nothing: the client looks vanilla.
+        if !self.settings.extras.pvp.fenrir.ping_equalizer || !self.settings.extras.pvp.fenrir.brand
+        {
             return;
         }
         // `minecraft:register`: the channels this client takes, NUL-separated.

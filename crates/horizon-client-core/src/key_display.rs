@@ -134,6 +134,11 @@ pub fn learn_layout(key: &str, text: &str) {
 /// resolves action keybinds (`key.jump`) through current client bindings,
 /// then formats physical keys using keyboard layout, symbols, or translations.
 pub fn display_name(key: &str) -> Text {
+    // Fenrir: a server's text asking for a key only this client has (Horizon's emote key) gets
+    // what a vanilla client shows for a key it doesn't know: the name itself.
+    if crate::lang::in_server_text() && key == "key.emote" {
+        return Text::literal(key);
+    }
     let resolved = resolve_action(key);
     let target = resolved.as_deref().unwrap_or(key);
 

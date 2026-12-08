@@ -104,6 +104,10 @@ impl Game<'_> {
     /// On joining: the server learns this client plays Fenrir, if it listens.
     pub(in crate::game) fn fenrir_extras_joined(&mut self) {
         self.fenrir.users.clear();
+        // With Say I use Fenrir off the server hears nothing: the client looks vanilla.
+        if !self.settings.extras.pvp.fenrir.brand {
+            return;
+        }
         let channels = [CHANNEL_USERS, CHANNEL_HELLO].join("\0");
         self.fenrir_send("minecraft:register", channels.into_bytes());
         self.fenrir_send(CHANNEL_HELLO, env!("CARGO_PKG_VERSION").as_bytes().to_vec());

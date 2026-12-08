@@ -289,7 +289,11 @@ impl Game<'_> {
         self.fenrir.held.clear();
         self.fenrir.opted_out = false;
         self.fenrir.notified = false;
-        if !self.settings.extras.pvp.fenrir.crystal_optimizer || self.has_singleplayer_server() {
+        // With Say I use Fenrir off the server hears nothing: the client looks vanilla.
+        if !self.settings.extras.pvp.fenrir.crystal_optimizer
+            || !self.settings.extras.pvp.fenrir.brand
+            || self.has_singleplayer_server()
+        {
             return;
         }
         // VersionPacket: major, minor, patch, snapshot, loader, commit (40), dirty, timestamp.
