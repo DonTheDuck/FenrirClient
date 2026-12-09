@@ -20,6 +20,8 @@ on:
     paths-ignore:
       - "docs/**"
       - "**/*.md"
+      - "services/**"
+      - ".github/workflows/fenrir-presence.yml"
   workflow_dispatch:
     inputs:
       version:
