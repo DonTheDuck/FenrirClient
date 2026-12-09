@@ -327,6 +327,20 @@ jobs:
             --notes "Fenrir Client $VERSION (built for $CPU CPUs). Install and play through the Fenrir Launcher.
 
           $notes"
+      - name: The setup download, on the latest release too
+        # So https://github.com/<repo>/releases/latest/download/fenrir-launcher-setup-x64.exe is always
+        # the newest launcher's setup: a link to send that never changes.
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if [[ "$LAUNCHER_NEW" != true ]]; then
+            newest=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
+              --jq '[.[] | select(.tag_name | startswith("launcher@"))][0].tag_name')
+            mkdir -p launcher
+            gh release download "$newest" --repo "$GITHUB_REPOSITORY" --pattern fenrir-launcher-setup-x64.exe --dir launcher
+          fi
+          gh release upload "$GAME_TAG" launcher/fenrir-launcher-setup-x64.exe --repo "$GITHUB_REPOSITORY"
       - name: Only the newest game releases stay
         env:
           GH_TOKEN: ${{ github.token }}
