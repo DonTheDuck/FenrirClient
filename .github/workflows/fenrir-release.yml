@@ -142,7 +142,7 @@ jobs:
       run:
         shell: bash
     env:
-      RUSTFLAGS: -C target-feature=+crt-static -C target-cpu=${{ env.CPU }}
+      RUSTFLAGS: -C target-feature=+crt-static -C target-cpu=${{ inputs.cpu || 'x86-64-v3' }}
       HORIZON_VERSION: ${{ needs.check.outputs.version }}
       BIN: target/release
     steps:
