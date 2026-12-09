@@ -41,7 +41,9 @@
 /* #undef HAVE_ARM_NE10 */
 
 /* Define to 1 if you have the <dlfcn.h> header file. */
+#ifndef _MSC_VER
 #define HAVE_DLFCN_H 1
+#endif
 
 /* Define to 1 if you have the <inttypes.h> header file. */
 #define HAVE_INTTYPES_H 1
@@ -74,7 +76,9 @@
 #define HAVE_SYS_TYPES_H 1
 
 /* Define to 1 if you have the <unistd.h> header file. */
+#ifndef _MSC_VER
 #define HAVE_UNISTD_H 1
+#endif
 
 /* Define to 1 if you have the `__malloc_hook' function. */
 /* #undef HAVE___MALLOC_HOOK */
@@ -173,7 +177,12 @@
 /* #undef USE_ALLOCA */
 
 /* Use C99 variable-size arrays */
+/* MSVC has no C99 variable-length arrays: alloca there (Fenrir's Windows build). */
+#ifdef _MSC_VER
+#define USE_ALLOCA 1
+#else
 #define VAR_ARRAYS 1
+#endif
 
 /* Define to empty if `const' does not conform to ANSI C. */
 /* #undef const */
