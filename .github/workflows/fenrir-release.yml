@@ -13,15 +13,36 @@ name: Fenrir release
 #
 # Run it by hand: Actions tab, "Fenrir release", Run workflow, with the game version (e.g. 2026.12.04) and the
 # launcher version (e.g. 1.0.0). Launchers only read releases while the repository is public.
+name: Fenrir release
+# Builds, signs and publishes a Fenrir release from `base`, all on GitHub's hosted runners. Every push to `base`
+# publishes one by itself, so launchers install it on their own (they look every 30 minutes and on start):
+#
+# - `check`: the versions. The game's is <date>.<run number> (v2026.12.09.57), newest always highest. The
+#   launcher's is launcher/Cargo.toml's: a launcher release is made only when that version isn't released yet,
+#   so bump it to ship a launcher update.
+# - `wasm-std` (Ubuntu) and `game` (Windows): the game folder the launcher installs, horizon-windows-x64.zip.
+# - `launcher` (Windows, only for a new launcher version): horizon-launcher-windows-x64.zip (what installed
+#   launchers update from) and fenrir-launcher-setup-x64.exe (the download for new players).
+# - `sign` (Ubuntu): the only job with RELEASE_SIGNING_KEY. It checks out nothing but tools/ci/sign_release.sh.
+# - `publish` (Ubuntu): checks the signatures against the keys built into the launcher
+#   (crates/horizon-release-sign/fenrir-release-keys.txt), as launchers will, then publishes, and keeps only the
+#   newest game releases.
+#
+# Run by hand (Actions tab, "Fenrir release") to pick the versions yourself.
 on:
+  push:
+    branches: [base]
+    paths-ignore:
+      - "docs/**"
+      - "**/*.md"
   workflow_dispatch:
     inputs:
       version:
-        description: The game version; the release is tagged v<version> (e.g. 2026.12.04)
-        required: true
+        description: The game version (e.g. 2026.12.09.1); empty for <date>.<run number>
+        required: false
       launcher_version:
-        description: The launcher version; its release is tagged launcher@<version> (e.g. 1.0.0)
-        required: true
+        description: The launcher version (X.Y.Z); empty for launcher/Cargo.toml's
+        required: false
       cpu:
         description: "CPU level the game is built for: x86-64-v3 (AVX2, about 2015 on) or x86-64 (any)"
         type: choice
@@ -30,32 +51,65 @@ on:
 permissions:
   contents: read
 concurrency:
+  # One release at a time; a push that comes while one builds waits, and only the newest waiting one runs.
   group: fenrir-release
   cancel-in-progress: false
 env:
-  GAME_TAG: v${{ inputs.version }}
-  LAUNCHER_TAG: launcher@${{ inputs.launcher_version }}
+  CPU: ${{ inputs.cpu || 'x86-64-v3' }}
+  # Game releases kept on GitHub (older ones are deleted with their tags; launchers keep what they installed).
+  KEEP: 5
 jobs:
   check:
     runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+      launcher_version: ${{ steps.v.outputs.launcher_version }}
+      launcher_new: ${{ steps.v.outputs.launcher_new }}
+      ready: ${{ steps.key.outputs.ready }}
     steps:
-      - name: Versions are versions, and not released yet
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            launcher/Cargo.toml
+            crates/horizon-release-sign/fenrir-release-keys.txt
+          sparse-checkout-cone-mode: false
+      - id: key
+        name: Releases can be signed
+        env:
+          HAS_SECRET: ${{ secrets.RELEASE_SIGNING_KEY != '' }}
+        run: |
+          set -euo pipefail
+          keys=$(grep -cv '^\s*\(#\|$\)' crates/horizon-release-sign/fenrir-release-keys.txt || true)
+          if [[ "$HAS_SECRET" == true && "$keys" -gt 0 ]]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::No release made: set the RELEASE_SIGNING_KEY secret and add its public key to crates/horizon-release-sign/fenrir-release-keys.txt (docs/fenrir-release.md)."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          fi
+      - id: v
+        name: Versions are versions, and the game's not released yet
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ inputs.version }}
           LAUNCHER_VERSION: ${{ inputs.launcher_version }}
         run: |
           set -euo pipefail
+          VERSION=${VERSION:-$(date -u +%Y.%m.%d).$GITHUB_RUN_NUMBER}
+          LAUNCHER_VERSION=${LAUNCHER_VERSION:-$(grep -m1 '^version' launcher/Cargo.toml | cut -d'"' -f2)}
           [[ "$VERSION" =~ ^[0-9]+(\.[0-9]+)*$ ]] || { echo "::error::version $VERSION: digits and dots only"; exit 1; }
           [[ "$LAUNCHER_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::launcher version $LAUNCHER_VERSION: X.Y.Z"; exit 1; }
-          for tag in "$GAME_TAG" "$LAUNCHER_TAG"; do
-            if gh release view "$tag" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
-              echo "::error::$tag is released already"; exit 1
-            fi
-          done
+          if gh release view "v$VERSION" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            echo "::error::v$VERSION is released already"; exit 1
+          fi
+          new=true
+          if gh release view "launcher@$LAUNCHER_VERSION" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then new=false; fi
+          echo "Game v$VERSION; launcher $LAUNCHER_VERSION (new: $new)"
+          { echo "version=$VERSION"; echo "launcher_version=$LAUNCHER_VERSION"; echo "launcher_new=$new"; } >> "$GITHUB_OUTPUT"
 
   wasm-std:
     needs: check
+    if: needs.check.outputs.ready == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -81,15 +135,15 @@ jobs:
           retention-days: 3
 
   game:
-    needs: wasm-std
+    needs: [check, wasm-std]
     runs-on: windows-latest
     timeout-minutes: 300
     defaults:
       run:
         shell: bash
     env:
-      RUSTFLAGS: -C target-feature=+crt-static -C target-cpu=${{ inputs.cpu }}
-      HORIZON_VERSION: ${{ inputs.version }}
+      RUSTFLAGS: -C target-feature=+crt-static -C target-cpu=${{ env.CPU }}
+      HORIZON_VERSION: ${{ needs.check.outputs.version }}
       BIN: target/release
     steps:
       - uses: actions/checkout@v4
@@ -102,7 +156,7 @@ jobs:
           toolchain: ${{ steps.rust.outputs.version }}
       - uses: Swatinem/rust-cache@v2
         with:
-          shared-key: fenrir-release-${{ inputs.cpu }}
+          shared-key: fenrir-release-${{ env.CPU }}
       - name: Build Fenrir's game, horizon-ctl, horizon-prepare and horizon-server
         # horizon-game is horizon-client's own game, without Horizon's online parts (horizon-official).
         run: >-
@@ -142,6 +196,7 @@ jobs:
 
   launcher:
     needs: check
+    if: needs.check.outputs.ready == 'true' && needs.check.outputs.launcher_new == 'true'
     runs-on: windows-latest
     timeout-minutes: 120
     defaults:
@@ -150,7 +205,7 @@ jobs:
         working-directory: launcher
     env:
       RUSTFLAGS: -C target-feature=+crt-static
-      HORIZON_LAUNCHER_TAG: launcher@${{ inputs.launcher_version }}
+      HORIZON_LAUNCHER_TAG: launcher@${{ needs.check.outputs.launcher_version }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -163,7 +218,7 @@ jobs:
       - name: The launcher's version is the release's
         run: |
           set -euo pipefail
-          sed -i "0,/^version = \".*\"/s//version = \"${{ inputs.launcher_version }}\"/" Cargo.toml
+          sed -i "0,/^version = \".*\"/s//version = \"${{ needs.check.outputs.launcher_version }}\"/" Cargo.toml
           grep -m1 '^version' Cargo.toml
       - run: cargo build --release
       - name: Package
@@ -182,8 +237,14 @@ jobs:
           retention-days: 7
 
   sign:
-    needs: [game, launcher]
+    needs: [check, game, launcher]
+    # The launcher job is skipped when its version is released already: sign the game alone then.
+    if: ${{ !cancelled() && needs.game.result == 'success' && needs.launcher.result != 'failure' }}
     runs-on: ubuntu-latest
+    env:
+      GAME_TAG: v${{ needs.check.outputs.version }}
+      LAUNCHER_TAG: launcher@${{ needs.check.outputs.launcher_version }}
+      LAUNCHER_NEW: ${{ needs.check.outputs.launcher_new }}
     steps:
       # Only the signing script: nothing this job runs comes from what was built.
       - uses: actions/checkout@v4
@@ -196,17 +257,20 @@ jobs:
           name: game
           path: game
       - uses: actions/download-artifact@v4
+        if: env.LAUNCHER_NEW == 'true'
         with:
           name: launcher
           path: launcher
-      - name: Sign both releases
+      - name: Sign
         env:
           RELEASE_SIGNING_KEY: ${{ secrets.RELEASE_SIGNING_KEY }}
         run: |
           set -euo pipefail
           [[ -n "$RELEASE_SIGNING_KEY" ]] || { echo "::error::the RELEASE_SIGNING_KEY secret is not set"; exit 1; }
           bash tools/ci/sign_release.sh "$GAME_TAG" game/horizon-windows-x64.zip
-          bash tools/ci/sign_release.sh "$LAUNCHER_TAG" launcher/horizon-launcher-windows-x64.zip launcher/fenrir-launcher-setup-x64.exe
+          if [[ "$LAUNCHER_NEW" == true ]]; then
+            bash tools/ci/sign_release.sh "$LAUNCHER_TAG" launcher/horizon-launcher-windows-x64.zip launcher/fenrir-launcher-setup-x64.exe
+          fi
       - uses: actions/upload-artifact@v4
         with:
           name: signatures
@@ -219,20 +283,32 @@ jobs:
           retention-days: 7
 
   publish:
-    needs: sign
+    needs: [check, sign]
+    if: ${{ !cancelled() && needs.sign.result == 'success' }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
+    env:
+      VERSION: ${{ needs.check.outputs.version }}
+      LAUNCHER_VERSION: ${{ needs.check.outputs.launcher_version }}
+      GAME_TAG: v${{ needs.check.outputs.version }}
+      LAUNCHER_TAG: launcher@${{ needs.check.outputs.launcher_version }}
+      LAUNCHER_NEW: ${{ needs.check.outputs.launcher_new }}
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - uses: dtolnay/rust-toolchain@stable
+      - id: rust
+        run: echo "version=$(cat tools/ci/rust-version)" >> "$GITHUB_OUTPUT"
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ steps.rust.outputs.version }}
       - uses: actions/download-artifact@v4
         with:
           name: game
           path: game
       - uses: actions/download-artifact@v4
+        if: env.LAUNCHER_NEW == 'true'
         with:
           name: launcher
           path: launcher
@@ -244,16 +320,34 @@ jobs:
         run: |
           set -euo pipefail
           cargo run --locked --quiet -p horizon-release-sign -- verify --repository "$GITHUB_REPOSITORY" --tag "$GAME_TAG" game
-          cargo run --locked --quiet -p horizon-release-sign -- verify --repository "$GITHUB_REPOSITORY" --tag "$LAUNCHER_TAG" launcher
+          if [[ "$LAUNCHER_NEW" == true ]]; then
+            cargo run --locked --quiet -p horizon-release-sign -- verify --repository "$GITHUB_REPOSITORY" --tag "$LAUNCHER_TAG" launcher
+          fi
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          gh release create "$LAUNCHER_TAG" launcher/horizon-launcher-windows-x64.zip launcher/fenrir-launcher-setup-x64.exe \
-            launcher/SHA256SUMS launcher/SHA256SUMS.sig --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
-            --title "Fenrir Launcher ${{ inputs.launcher_version }}" --latest=false \
-            --notes "Fenrir Launcher ${{ inputs.launcher_version }} for Windows x64. New players: download fenrir-launcher-setup-x64.exe and run it."
+          notes=$(git log -1 --format='%s' "$GITHUB_SHA" 2>/dev/null || true)
+          if [[ "$LAUNCHER_NEW" == true ]]; then
+            gh release create "$LAUNCHER_TAG" launcher/horizon-launcher-windows-x64.zip launcher/fenrir-launcher-setup-x64.exe \
+              launcher/SHA256SUMS launcher/SHA256SUMS.sig --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+              --title "Fenrir Launcher $LAUNCHER_VERSION" --latest=false \
+              --notes "Fenrir Launcher $LAUNCHER_VERSION for Windows x64. New players: download fenrir-launcher-setup-x64.exe and run it."
+          fi
           gh release create "$GAME_TAG" game/horizon-windows-x64.zip game/SHA256SUMS game/SHA256SUMS.sig \
-            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Fenrir Client ${{ inputs.version }}" --latest \
-            --notes "Fenrir Client ${{ inputs.version }} (built for ${{ inputs.cpu }} CPUs). Install and play through the Fenrir Launcher."
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Fenrir Client $VERSION" --latest \
+            --notes "Fenrir Client $VERSION (built for $CPU CPUs). Install and play through the Fenrir Launcher.
+
+          $notes"
+      - name: Only the newest game releases stay
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
+            --jq '[.[] | select(.tag_name | test("^v[0-9]"))] | sort_by(.created_at) | reverse | .['"$KEEP"':][] | .tag_name' |
+          while read -r tag; do
+            echo "Removing $tag"
+            gh release delete "$tag" --repo "$GITHUB_REPOSITORY" --cleanup-tag --yes
+          done

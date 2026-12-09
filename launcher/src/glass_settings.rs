@@ -65,7 +65,6 @@ const INDEX: [&[&str]; 10] = [
         "Install new versions automatically",
         "Delete old versions automatically",
         "Check now",
-        "Nightly",
     ],
     &[
         "Game architecture",
@@ -597,7 +596,7 @@ impl Launcher {
             .child(tile(
                 self.horizon_mark(42.),
                 "Fenrir".into(),
-                installed.unwrap_or_else(|| tr("Nightly").to_string()),
+                installed.unwrap_or_else(|| tr("Not installed yet").to_string()),
                 div()
                     .flex()
                     .flex_col()
@@ -796,7 +795,7 @@ impl Launcher {
 
     /// About's version line, with a button that copies it (for a bug report).
     fn version_row(&self, t: &Theme) -> Div {
-        let nightly = tr("Nightly").to_string();
+        let nightly = tr("not installed").to_string();
         let line = trf(
             "Launcher {launcher}, game {game}",
             &[

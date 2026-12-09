@@ -1073,24 +1073,6 @@ impl Launcher {
             ),
             None => self.version_label(tag),
         };
-        let this = cx.entity().downgrade();
-        let segs = ui::segments(
-            "instance-channel",
-            &[(Channel::Stable, "Stable"), (Channel::Nightly, "Nightly")],
-            channel,
-            &t,
-            move |pick, _, cx| {
-                let _ = this.update(cx, |this, cx| {
-                    if let Some(d) = this.instances.dialog.as_mut().filter(|d| d.channel != pick) {
-                        // A kept build of the other channel would be odd: follow its latest.
-                        d.channel = pick;
-                        d.pin = None;
-                    }
-                    this.version_menu = false;
-                    cx.notify();
-                });
-            },
-        );
         // Latest on Nightly plays the version picked on Versions: an older one Use picked is
         // named, never called the latest.
         let held = self
@@ -1102,11 +1084,10 @@ impl Launcher {
         let note =
             ui::text(13., FontWeight::NORMAL, ink::QUIET)
                 .child(match (channel, held.as_ref().filter(|_| pin.is_none())) {
-                (Channel::Stable, _) => tr("One build a week, fewer surprises").to_string(),
-                (Channel::Nightly, None) => tr("Every day's build: newest, may break").to_string(),
-                (Channel::Nightly, Some(_)) => tr(
-                    "Every day's build. Another version was picked on Versions: press Use on the \
-                     newest there to follow new ones again.",
+                (_, None) => tr("Always the newest Fenrir build, updated automatically").to_string(),
+                (_, Some(_)) => tr(
+                    "Another version was picked on Versions: press Use on the newest there to \
+                     follow new Fenrir builds again.",
                 )
                 .to_string(),
             });
@@ -1216,7 +1197,6 @@ impl Launcher {
             .flex()
             .flex_col()
             .gap(px(8.))
-            .child(div().flex().child(segs))
             .child(note)
             .child(div().mt(px(6.)).child(button))
             .children(open.then_some(list));

@@ -400,7 +400,9 @@ fn list_in(game_home: &Path, data: &Path) -> Vec<Instance> {
                 icon: meta.icon,
                 group: meta.group,
                 version: meta.version,
-                channel: meta.channel.unwrap_or_default(),
+                // Fenrir has one channel: every instance follows its newest build (an instance
+                // saved on Horizon's weekly Stable channel included).
+                channel: Channel::Nightly,
                 native_profile: meta
                     .native_profile
                     .unwrap_or(crate::native_mods::Profile::Optimized),
