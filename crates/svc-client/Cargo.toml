@@ -1,0 +1,16 @@
+[package]
+name = "svc_client"
+version = "0.1.0"
+edition = "2021"
+license = "MIT AND BSD-3-Clause"
+publish = false
+description = "Simple Voice Chat client half (clean-room, by sparticle, MIT), built into Fenrir. Vendored libopus 1.4 (BSD-3-Clause)."
+
+[dependencies]
+ring = "0.17"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+cpal = "0.16"
+
+[build-dependencies]
+cc = "1.0"

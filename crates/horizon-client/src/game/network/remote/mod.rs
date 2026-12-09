@@ -3252,6 +3252,9 @@ impl Game<'_> {
             C::CustomPayload(p) if p.channel.starts_with("marlowcrystal:") => {
                 self.fenrir_payload(&p.channel, &p.data);
             }
+            C::CustomPayload(p) if p.channel.starts_with("voicechat:") => {
+                self.fenrir_voice_payload(&p.channel, &p.data);
+            }
             C::CustomPayload(p) if p.channel == "fenrir:users" => {
                 self.fenrir_users_payload(&p.data);
             }
@@ -3339,6 +3342,7 @@ impl Game<'_> {
                 self.fenrir_joined();
                 self.ping_equalizer_joined();
                 self.fenrir_extras_joined();
+                self.fenrir_voice_joined();
                 if let Some(r) = self.remote.as_mut() {
                     r.carried.set(Some(0));
                     // handleLogin makes a new ClientLevel: its predictions count from 0.

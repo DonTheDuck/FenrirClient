@@ -38,6 +38,7 @@ const FENRIR: &[Tile] = &[
     Tile::Opt(Opt::FenrirOlderServers),
     Tile::Opt(Opt::FenrirBrand),
     Tile::Opt(Opt::FenrirLagTracker),
+    Tile::Opt(Opt::FenrirVoiceChat),
 ];
 const HUD: &[Tile] = &[
     Tile::Opt(Opt::HudFps),

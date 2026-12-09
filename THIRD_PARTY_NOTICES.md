@@ -489,3 +489,12 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 Fenrir's old damage tilt is written from what it visibly does (before 1.19.4 the camera tilted the
 same way on every hit); no code of any mod doing the same was read or used.
+
+## Simple Voice Chat client (crates/svc-client)
+
+Fenrir's built-in voice chat is the clean-room Simple Voice Chat client for Horizon by sparticle,
+MIT licensed (crates/svc-client/LICENSE). It speaks the protocol of henkelmax's Simple Voice Chat
+(https://modrinth.com/mod/simple-voice-chat); no code or assets of that mod are included.
+
+It vendors libopus 1.4 (Xiph.Org Foundation and contributors), BSD 3-Clause licensed
+(crates/svc-client/data/opus/COPYING).

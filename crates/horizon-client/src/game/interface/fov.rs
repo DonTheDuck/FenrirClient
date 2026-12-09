@@ -238,7 +238,11 @@ impl Game<'_> {
             living: Some(HurtBob {
                 hurt_time,
                 hurt_duration,
-                smooth: fenrir.hurtcam && fenrir.hurt_smooth,
+                smooth: if fenrir.hurtcam {
+                    f32::from(fenrir.hurt_smooth) / 100.0
+                } else {
+                    0.0
+                },
                 // Fenrir's old damage tilt: before 1.19.4 the camera always tilted around
                 // yaw 0, whichever way the hit came from.
                 hurt_dir: if self.settings.extras.pvp.fenrir.legacy_tilt {

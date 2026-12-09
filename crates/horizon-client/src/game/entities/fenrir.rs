@@ -74,6 +74,10 @@ pub(in crate::game) struct FenrirState {
     /// The hurt camera's start (the frame a hit's tilt began), and the hurt timer seen last frame.
     pub(in crate::game) hurt_started: Option<std::time::Instant>,
     pub(in crate::game) hurt_seen: i32,
+    /// Voice chat (`interface/fenrir_voice.rs`): a session is open on this server, and its
+    /// microphone and speaker were opened (once, they outlive sessions).
+    pub(in crate::game) voice_open: bool,
+    pub(in crate::game) voice_audio: bool,
 }
 
 /// The crystal optimizer's record this session (`/fenrir crystals`): why hits were or weren't

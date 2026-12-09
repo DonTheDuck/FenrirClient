@@ -983,8 +983,8 @@ pub struct HurtBob {
     pub hurt_duration: i32,
     pub hurt_dir: f32,
     pub death_time: Option<f32>,
-    /// Fenrir: a softer curve (`sin(x² π)`) instead of vanilla's `sin(x⁴ π)`.
-    pub smooth: bool,
+    /// Fenrir: how soft the curve is, 0 (vanilla's `sin(x⁴ π)`) to 1 (`sin(x π)`, fully eased).
+    pub smooth: f32,
 }
 /// `PoseStack.rotateDegrees` on the pose with an `Axis`.
 fn rotate_degrees(m: &mut Mat4, axis: usize, degrees: f32) {
@@ -1007,8 +1007,9 @@ pub fn bob_hurt(state: &BobState, damage_tilt_strength: f64, pose: &mut Mat4) {
         return;
     }
     hurt /= living.hurt_duration as f32;
-    hurt = if living.smooth {
-        trig::sin(f64::from(hurt * hurt * PI))
+    hurt = if living.smooth > 0.0 {
+        let power = 4.0 - 3.0 * living.smooth.clamp(0.0, 1.0);
+        trig::sin(f64::from(hurt.max(0.0).powf(power) * PI))
     } else {
         trig::sin(f64::from(hurt * hurt * hurt * hurt * PI))
     };

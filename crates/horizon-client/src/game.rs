@@ -10303,6 +10303,7 @@ impl Game<'_> {
                         if self.title.is_some() {
                             self.perf.title_shown();
                         }
+                        self.fenrir_voice_frame();
                         if self.title.is_none()
                             && self.screen == Screen::Playing
                             && self.player.is_some()

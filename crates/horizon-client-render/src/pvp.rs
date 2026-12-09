@@ -815,8 +815,8 @@ pub struct Fenrir {
     pub hurt_strength: u8,
     /// How long it lasts, percent of vanilla's.
     pub hurt_length: u8,
-    /// A softer curve: eases in and out instead of vanilla's sharp snap.
-    pub hurt_smooth: bool,
+    /// How softly it eases in and out, 0 (vanilla's sharp snap) to 100 (fully eased).
+    pub hurt_smooth: u8,
     /// F3+B hitboxes as Combat Hitboxes+ draws them: within `hitbox_range`, the target coloured,
     /// shields and pearls marked, fireworks left out.
     pub hitboxes: bool,
@@ -857,6 +857,9 @@ pub struct Fenrir {
     /// The FPS drop tracker (temporary): slow frames written down with what they spent their time
     /// in (`fenrir_lag.rs`).
     pub lag_tracker: bool,
+    /// Simple Voice Chat, built in (`fenrir_voice.rs`): proximity and group voice on servers
+    /// running the voice chat mod or plugin.
+    pub voice_chat: bool,
     /// Totem pop counter: Counts each player's totem pops. Resets when they die.
     pub pop_counter: bool,
     /// Over their head: The count after their name over their head.
@@ -920,7 +923,7 @@ impl Default for Fenrir {
             hurtcam: true,
             hurt_strength: 100,
             hurt_length: 100,
-            hurt_smooth: true,
+            hurt_smooth: 65,
             hitboxes: true,
             hitbox_colour: Colour::White,
             hitbox_target: Colour::Red,
@@ -940,6 +943,7 @@ impl Default for Fenrir {
             show_me: true,
             flat_items: false,
             lag_tracker: true,
+            voice_chat: true,
             pop_counter: true,
             pop_tag: true,
             pop_chat: true,
@@ -1044,6 +1048,8 @@ pub const ZOOM_LEVELS: (u8, u8) = (2, 10);
 /// Hurt camera strength and length, percent of vanilla's.
 pub const HURT_STRENGTHS: (u8, u8) = (0, 200);
 pub const HURT_LENGTHS: (u8, u8) = (50, 250);
+/// Hurt camera smoothness, percent.
+pub const HURT_SMOOTHNESS: (u8, u8) = (0, 100);
 /// Zoom's key unless changed: C, as OptiFine's and Lunar's.
 pub const ZOOM_KEY_DEFAULT: &str = "key.keyboard.c";
 /// A key or side mouse button's name as Zoom keeps it, if it is one.
@@ -1247,7 +1253,14 @@ impl Pvp {
             "fenrirHurtLength" => {
                 self.fenrir.hurt_length = num(value, HURT_LENGTHS, self.fenrir.hurt_length)
             }
-            "fenrirHurtSmooth" => f_set(&mut self.fenrir.hurt_smooth, value),
+            // Was a switch: on is the old soft curve, off vanilla's.
+            "fenrirHurtSmooth" => {
+                self.fenrir.hurt_smooth = match value.trim() {
+                    "true" => 65,
+                    "false" => 0,
+                    v => num(v, HURT_SMOOTHNESS, self.fenrir.hurt_smooth),
+                }
+            }
             "fenrirHitboxes" => f_set(&mut self.fenrir.hitboxes, value),
             "fenrirHitboxColour" => {
                 self.fenrir.hitbox_colour =
@@ -1283,6 +1296,7 @@ impl Pvp {
             "fenrirShowMe" => f_set(&mut self.fenrir.show_me, value),
             "fenrirFlatItems" => f_set(&mut self.fenrir.flat_items, value),
             "fenrirLagTracker" => f_set(&mut self.fenrir.lag_tracker, value),
+            "fenrirVoiceChat" => f_set(&mut self.fenrir.voice_chat, value),
             "fenrirPopCounter" => f_set(&mut self.fenrir.pop_counter, value),
             "fenrirPopTag" => f_set(&mut self.fenrir.pop_tag, value),
             "fenrirPopChat" => f_set(&mut self.fenrir.pop_chat, value),
@@ -1508,7 +1522,7 @@ impl Pvp {
         );
         let _ = write!(
             out,
-            "fenrirFoodInfo:{}\nfenrirFoodSaturation:{}\nfenrirFoodPreview:{}\nfenrirFoodTooltip:{}\nfenrirShowMe:{}\nfenrirBrand:{}\nfenrirOwnNametag:{}\nfenrirZoom:{}\nfenrirZoomLevel:{}\nfenrirZoomSmooth:{}\nfenrirZoomScroll:{}\nfenrirZoomSlowTurn:{}\nfenrirZoomKey:{}\nfenrirLagTracker:{}\nfenrirPopCounter:{}\nfenrirPopTag:{}\nfenrirPopChat:{}\nfenrirTotemAnim:{}\nfenrirFireOverlay:{}\nfenrirDebuffReminder:{}\nfenrirDebuffChat:{}\nfenrirHurtcam:{}\nfenrirHurtStrength:{}\nfenrirHurtLength:{}\nfenrirHurtSmooth:{}\n",
+            "fenrirFoodInfo:{}\nfenrirFoodSaturation:{}\nfenrirFoodPreview:{}\nfenrirFoodTooltip:{}\nfenrirShowMe:{}\nfenrirBrand:{}\nfenrirOwnNametag:{}\nfenrirZoom:{}\nfenrirZoomLevel:{}\nfenrirZoomSmooth:{}\nfenrirZoomScroll:{}\nfenrirZoomSlowTurn:{}\nfenrirZoomKey:{}\nfenrirLagTracker:{}\nfenrirPopCounter:{}\nfenrirPopTag:{}\nfenrirPopChat:{}\nfenrirTotemAnim:{}\nfenrirFireOverlay:{}\nfenrirDebuffReminder:{}\nfenrirDebuffChat:{}\nfenrirHurtcam:{}\nfenrirHurtStrength:{}\nfenrirHurtLength:{}\nfenrirHurtSmooth:{}\nfenrirVoiceChat:{}\n",
             f.food_info,
             f.food_saturation,
             f.food_preview,
@@ -1534,6 +1548,7 @@ impl Pvp {
             f.hurt_strength,
             f.hurt_length,
             f.hurt_smooth,
+            f.voice_chat,
         );
     }
 }
@@ -1702,8 +1717,8 @@ opts! {
         "How far the camera tilts, against vanilla's (the Damage Tilt option still applies).";
     FenrirHurtLength, "fenrir_hurt_length", "Length",
         "How long the tilt lasts, against vanilla's. Longer is gentler.";
-    FenrirHurtSmooth, "fenrir_hurt_smooth", "Soft curve",
-        "Eases in and out instead of vanilla's sharp snap.";
+    FenrirHurtSmooth, "fenrir_hurt_smooth", "Smoothness",
+        "How softly the tilt eases in and out. 0% is vanilla's sharp snap, 100% the smoothest.";
     FenrirLegacyTilt, "fenrir_legacy_tilt", "Old damage tilt",
         "The camera tilts the same way on every hit, as before 1.19.4, instead of away from where the hit came from.";
     FenrirHitboxes, "fenrir_hitboxes", "Combat hitboxes",
@@ -1742,6 +1757,8 @@ opts! {
         "When your tipped arrow or splash potion gives a player a debuff (Weakness, Slowness...), a timer counts it down from the hit and says when it ends.";
     FenrirDebuffChat, "fenrir_debuff_chat", "Say in chat",
         "A line in chat when a debuff you gave runs out (only you see it).";
+    FenrirVoiceChat, "fenrir_voice_chat", "Voice chat",
+        "Simple Voice Chat, built in: talk to nearby players on servers that run voice chat. Hold V to talk, M mutes. /svc for settings, /vcgroup for groups.";
     FenrirLagTracker, "fenrir_lag_tracker", "FPS drop tracker",
         "Writes down every sudden FPS drop and what caused it, in fenrir/fps-drops.txt in the game folder. /fenrir lag shows the latest.";
     FenrirFlatItems, "fenrir_flat_items", "2D items",
@@ -1827,6 +1844,7 @@ pub fn rows() -> Vec<Result<Opt, &'static str>> {
             FenrirShowMe,
             FenrirFlatItems,
             FenrirLagTracker,
+            FenrirVoiceChat,
             FenrirPopCounter,
             FenrirPopTag,
             FenrirPopChat,
@@ -2049,7 +2067,6 @@ impl Opt {
             Opt::FenrirShieldDelay => p.fenrir.shield_delay,
             Opt::FenrirLegacyTilt => p.fenrir.legacy_tilt,
             Opt::FenrirHurtcam => p.fenrir.hurtcam,
-            Opt::FenrirHurtSmooth => p.fenrir.hurt_smooth,
             Opt::FenrirHitboxes => p.fenrir.hitboxes,
             Opt::FenrirHitboxWeaponsOnly => p.fenrir.hitbox_weapons_only,
             Opt::FenrirHideStuckArrows => p.fenrir.hide_stuck_arrows,
@@ -2065,6 +2082,7 @@ impl Opt {
             Opt::FenrirShowMe => p.fenrir.show_me,
             Opt::FenrirFlatItems => p.fenrir.flat_items,
             Opt::FenrirLagTracker => p.fenrir.lag_tracker,
+            Opt::FenrirVoiceChat => p.fenrir.voice_chat,
             Opt::FenrirPopCounter => p.fenrir.pop_counter,
             Opt::FenrirPopTag => p.fenrir.pop_tag,
             Opt::FenrirPopChat => p.fenrir.pop_chat,
@@ -2155,6 +2173,7 @@ impl Opt {
             Opt::FenrirZoomLevel => format!("{}x", p.fenrir.zoom_level),
             Opt::FenrirHurtStrength => format!("{}%", p.fenrir.hurt_strength),
             Opt::FenrirHurtLength => format!("{}%", p.fenrir.hurt_length),
+            Opt::FenrirHurtSmooth => format!("{}%", p.fenrir.hurt_smooth),
             Opt::FenrirZoomKey => zoom_key_label(p.fenrir.zoom_key),
             Opt::FenrirBlurStrength => format!("{}%", p.fenrir.blur_strength),
             Opt::FenrirBlurTurnSpeed => format!("{}°", p.fenrir.blur_turn_speed),
@@ -2200,6 +2219,7 @@ impl Opt {
             Opt::FenrirZoomLevel => (f.zoom_level, ZOOM_LEVELS, 1),
             Opt::FenrirHurtStrength => (f.hurt_strength, HURT_STRENGTHS, 10),
             Opt::FenrirHurtLength => (f.hurt_length, HURT_LENGTHS, 10),
+            Opt::FenrirHurtSmooth => (f.hurt_smooth, HURT_SMOOTHNESS, 5),
             _ => return None,
         })
     }
@@ -2265,6 +2285,7 @@ impl Opt {
             Opt::FenrirZoomLevel => f.zoom_level = v,
             Opt::FenrirHurtStrength => f.hurt_strength = v,
             Opt::FenrirHurtLength => f.hurt_length = v,
+            Opt::FenrirHurtSmooth => f.hurt_smooth = v,
             _ => {}
         }
     }
@@ -2386,7 +2407,6 @@ impl Opt {
             Opt::FenrirShieldDelay => p.fenrir.shield_delay = !p.fenrir.shield_delay,
             Opt::FenrirLegacyTilt => p.fenrir.legacy_tilt = !p.fenrir.legacy_tilt,
             Opt::FenrirHurtcam => p.fenrir.hurtcam = !p.fenrir.hurtcam,
-            Opt::FenrirHurtSmooth => p.fenrir.hurt_smooth = !p.fenrir.hurt_smooth,
             Opt::FenrirHitboxes => p.fenrir.hitboxes = !p.fenrir.hitboxes,
             Opt::FenrirHitboxColour => {
                 p.fenrir.hitbox_colour = p.fenrir.hitbox_colour.step_solid(back)
@@ -2416,6 +2436,7 @@ impl Opt {
             Opt::FenrirShowMe => p.fenrir.show_me = !p.fenrir.show_me,
             Opt::FenrirFlatItems => p.fenrir.flat_items = !p.fenrir.flat_items,
             Opt::FenrirLagTracker => p.fenrir.lag_tracker = !p.fenrir.lag_tracker,
+            Opt::FenrirVoiceChat => p.fenrir.voice_chat = !p.fenrir.voice_chat,
             Opt::FenrirPopCounter => p.fenrir.pop_counter = !p.fenrir.pop_counter,
             Opt::FenrirPopTag => p.fenrir.pop_tag = !p.fenrir.pop_tag,
             Opt::FenrirPopChat => p.fenrir.pop_chat = !p.fenrir.pop_chat,
@@ -2436,7 +2457,8 @@ impl Opt {
             | Opt::FenrirBlurSharpCentre
             | Opt::FenrirZoomLevel
             | Opt::FenrirHurtStrength
-            | Opt::FenrirHurtLength => self.step_number(p, back),
+            | Opt::FenrirHurtLength
+            | Opt::FenrirHurtSmooth => self.step_number(p, back),
             Opt::FenrirZoom => p.fenrir.zoom = !p.fenrir.zoom,
             // Set by pressing a key in the mod menu (`fenrir_menu.rs`), not by stepping.
             Opt::FenrirZoomKey => {}

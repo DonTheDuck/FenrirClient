@@ -166,6 +166,9 @@ impl Game<'_> {
         pressed: bool,
         repeat: bool,
     ) -> Result<()> {
+        if !repeat {
+            self.fenrir_voice_key(key, pressed);
+        }
         // Fenrir: a key setting waiting for its key (Zoom key) takes the key as pressed, before
         // the bindings: a key whose own mapping was moved away (B, once the emote key went)
         // would otherwise reach nothing.

@@ -281,7 +281,10 @@ impl Game<'_> {
     /// without message arguments carries the real last-seen acknowledgement.
     pub(super) fn send_command(&mut self, command: &str) {
         // Fenrir's Ping Equalizer runs its own commands here.
-        if self.ping_equalizer_command(command) || self.fenrir_command(command) {
+        if self.ping_equalizer_command(command)
+            || self.fenrir_command(command)
+            || self.fenrir_voice_command(command)
+        {
             return;
         }
         let Some(r) = self.remote.as_mut() else {
