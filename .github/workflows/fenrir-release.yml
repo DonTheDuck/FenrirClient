@@ -1,19 +1,4 @@
 name: Fenrir release
-# Builds, signs and publishes a Fenrir release from `base`, all on GitHub's hosted runners (docs/fenrir-release.md):
-#
-# - `wasm-std` (Ubuntu) and `game` (Windows): the game folder the launcher installs, horizon-windows-x64.zip, made as
-#   Horizon's releases make theirs (xtask package, Microsoft's DXC, the exporters Fenrir ships in fenrir/exporters).
-# - `launcher` (Windows): horizon-launcher-windows-x64.zip (what installed launchers update from) and the setup
-#   download, fenrir-launcher-setup-x64.exe.
-# - `sign` (Ubuntu): the only job with RELEASE_SIGNING_KEY. It checks out nothing but tools/ci/sign_release.sh, which
-#   runs only the runner's sha256sum and OpenSSL: SHA256SUMS and SHA256SUMS.sig for each of the two releases.
-# - `publish` (Ubuntu): checks both signatures with horizon-release-sign against the keys built into the launcher
-#   (crates/horizon-release-sign/fenrir-release-keys.txt), as launchers will, and only then publishes the game release
-#   v<version> and the launcher release launcher@<launcher version>.
-#
-# Run it by hand: Actions tab, "Fenrir release", Run workflow, with the game version (e.g. 2026.12.04) and the
-# launcher version (e.g. 1.0.0). Launchers only read releases while the repository is public.
-name: Fenrir release
 # Builds, signs and publishes a Fenrir release from `base`, all on GitHub's hosted runners. Every push to `base`
 # publishes one by itself, so launchers install it on their own (they look every 30 minutes and on start):
 #
