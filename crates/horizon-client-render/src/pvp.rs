@@ -808,6 +808,15 @@ pub struct Fenrir {
     pub shield_delay: bool,
     /// The camera tilts the same way on every hit, as before 1.19.4.
     pub legacy_tilt: bool,
+    /// Hurt camera: Fenrir's own timing for the tilt when hit, from the frame clock rather than
+    /// game ticks (smooth at any FPS); off is vanilla's.
+    pub hurtcam: bool,
+    /// How far it tilts, percent of vanilla's (with the Damage Tilt option on top).
+    pub hurt_strength: u8,
+    /// How long it lasts, percent of vanilla's.
+    pub hurt_length: u8,
+    /// A softer curve: eases in and out instead of vanilla's sharp snap.
+    pub hurt_smooth: bool,
     /// F3+B hitboxes as Combat Hitboxes+ draws them: within `hitbox_range`, the target coloured,
     /// shields and pearls marked, fireworks left out.
     pub hitboxes: bool,
@@ -908,6 +917,10 @@ impl Default for Fenrir {
             shield_fixes: true,
             shield_delay: false,
             legacy_tilt: true,
+            hurtcam: true,
+            hurt_strength: 100,
+            hurt_length: 100,
+            hurt_smooth: true,
             hitboxes: true,
             hitbox_colour: Colour::White,
             hitbox_target: Colour::Red,
@@ -1028,6 +1041,9 @@ pub const BLUR_TURN_SPEEDS: (u8, u8) = (1, 30);
 pub const BLUR_SHARP_CENTRES: (u8, u8) = (0, 100);
 /// Zoom levels, times closer.
 pub const ZOOM_LEVELS: (u8, u8) = (2, 10);
+/// Hurt camera strength and length, percent of vanilla's.
+pub const HURT_STRENGTHS: (u8, u8) = (0, 200);
+pub const HURT_LENGTHS: (u8, u8) = (50, 250);
 /// Zoom's key unless changed: C, as OptiFine's and Lunar's.
 pub const ZOOM_KEY_DEFAULT: &str = "key.keyboard.c";
 /// A key or side mouse button's name as Zoom keeps it, if it is one.
@@ -1224,6 +1240,14 @@ impl Pvp {
             "fenrirShieldFixes" => f_set(&mut self.fenrir.shield_fixes, value),
             "fenrirShieldDelay" => f_set(&mut self.fenrir.shield_delay, value),
             "fenrirLegacyTilt" => f_set(&mut self.fenrir.legacy_tilt, value),
+            "fenrirHurtcam" => f_set(&mut self.fenrir.hurtcam, value),
+            "fenrirHurtStrength" => {
+                self.fenrir.hurt_strength = num(value, HURT_STRENGTHS, self.fenrir.hurt_strength)
+            }
+            "fenrirHurtLength" => {
+                self.fenrir.hurt_length = num(value, HURT_LENGTHS, self.fenrir.hurt_length)
+            }
+            "fenrirHurtSmooth" => f_set(&mut self.fenrir.hurt_smooth, value),
             "fenrirHitboxes" => f_set(&mut self.fenrir.hitboxes, value),
             "fenrirHitboxColour" => {
                 self.fenrir.hitbox_colour =
@@ -1484,7 +1508,7 @@ impl Pvp {
         );
         let _ = write!(
             out,
-            "fenrirFoodInfo:{}\nfenrirFoodSaturation:{}\nfenrirFoodPreview:{}\nfenrirFoodTooltip:{}\nfenrirShowMe:{}\nfenrirBrand:{}\nfenrirOwnNametag:{}\nfenrirZoom:{}\nfenrirZoomLevel:{}\nfenrirZoomSmooth:{}\nfenrirZoomScroll:{}\nfenrirZoomSlowTurn:{}\nfenrirZoomKey:{}\nfenrirLagTracker:{}\nfenrirPopCounter:{}\nfenrirPopTag:{}\nfenrirPopChat:{}\nfenrirTotemAnim:{}\nfenrirFireOverlay:{}\nfenrirDebuffReminder:{}\nfenrirDebuffChat:{}\n",
+            "fenrirFoodInfo:{}\nfenrirFoodSaturation:{}\nfenrirFoodPreview:{}\nfenrirFoodTooltip:{}\nfenrirShowMe:{}\nfenrirBrand:{}\nfenrirOwnNametag:{}\nfenrirZoom:{}\nfenrirZoomLevel:{}\nfenrirZoomSmooth:{}\nfenrirZoomScroll:{}\nfenrirZoomSlowTurn:{}\nfenrirZoomKey:{}\nfenrirLagTracker:{}\nfenrirPopCounter:{}\nfenrirPopTag:{}\nfenrirPopChat:{}\nfenrirTotemAnim:{}\nfenrirFireOverlay:{}\nfenrirDebuffReminder:{}\nfenrirDebuffChat:{}\nfenrirHurtcam:{}\nfenrirHurtStrength:{}\nfenrirHurtLength:{}\nfenrirHurtSmooth:{}\n",
             f.food_info,
             f.food_saturation,
             f.food_preview,
@@ -1506,6 +1530,10 @@ impl Pvp {
             f.fire_overlay,
             f.debuff_reminder,
             f.debuff_chat,
+            f.hurtcam,
+            f.hurt_strength,
+            f.hurt_length,
+            f.hurt_smooth,
         );
     }
 }
@@ -1668,6 +1696,14 @@ opts! {
         "Plays the shield block and break sounds the moment you hit a raised shield or an explosion hits one, instead of after the server answers.";
     FenrirShieldDelay, "fenrir_shield_delay", "Shield raise delay",
         "Only count a shield as up after vanilla's short raise delay.";
+    FenrirHurtcam, "fenrir_hurtcam", "Hurt camera",
+        "The camera's tilt when you're hit, timed by the frame instead of the game tick so it moves smoothly at any FPS, and tunable. Off is vanilla's.";
+    FenrirHurtStrength, "fenrir_hurt_strength", "Strength",
+        "How far the camera tilts, against vanilla's (the Damage Tilt option still applies).";
+    FenrirHurtLength, "fenrir_hurt_length", "Length",
+        "How long the tilt lasts, against vanilla's. Longer is gentler.";
+    FenrirHurtSmooth, "fenrir_hurt_smooth", "Soft curve",
+        "Eases in and out instead of vanilla's sharp snap.";
     FenrirLegacyTilt, "fenrir_legacy_tilt", "Old damage tilt",
         "The camera tilts the same way on every hit, as before 1.19.4, instead of away from where the hit came from.";
     FenrirHitboxes, "fenrir_hitboxes", "Combat hitboxes",
@@ -1768,6 +1804,10 @@ pub fn rows() -> Vec<Result<Opt, &'static str>> {
             FenrirNoSelfPop,
             FenrirShieldFixes,
             FenrirShieldDelay,
+            FenrirHurtcam,
+            FenrirHurtStrength,
+            FenrirHurtLength,
+            FenrirHurtSmooth,
             FenrirLegacyTilt,
             FenrirHitboxes,
             FenrirHitboxColour,
@@ -1924,7 +1964,7 @@ impl Opt {
             | FenrirAnchorOptimizer
             | FenrirNoSelfPop
             | FenrirShieldFixes
-            | FenrirLegacyTilt
+            | FenrirHurtcam
             | FenrirHitboxes
             | FenrirHideStuckArrows
             | FenrirStreamSafe
@@ -1945,6 +1985,9 @@ impl Opt {
             | FenrirBlurTurnSpeed
             | FenrirBlurSharpCentre
             | FenrirBlurSteady => Some(FenrirMotionBlur),
+            FenrirHurtStrength | FenrirHurtLength | FenrirHurtSmooth | FenrirLegacyTilt => {
+                Some(FenrirHurtcam)
+            }
             FenrirZoomKey | FenrirZoomLevel | FenrirZoomSmooth | FenrirZoomScroll
             | FenrirZoomSlowTurn => Some(FenrirZoom),
             FenrirCrystalLinger | FenrirCrystalLingerFrom | FenrirCrystalConfirm => {
@@ -2005,6 +2048,8 @@ impl Opt {
             Opt::FenrirShieldFixes => p.fenrir.shield_fixes,
             Opt::FenrirShieldDelay => p.fenrir.shield_delay,
             Opt::FenrirLegacyTilt => p.fenrir.legacy_tilt,
+            Opt::FenrirHurtcam => p.fenrir.hurtcam,
+            Opt::FenrirHurtSmooth => p.fenrir.hurt_smooth,
             Opt::FenrirHitboxes => p.fenrir.hitboxes,
             Opt::FenrirHitboxWeaponsOnly => p.fenrir.hitbox_weapons_only,
             Opt::FenrirHideStuckArrows => p.fenrir.hide_stuck_arrows,
@@ -2108,6 +2153,8 @@ impl Opt {
             Opt::FenrirHitboxRange => format!("{}", p.fenrir.hitbox_range),
             Opt::FenrirFlatItemSize => format!("{}%", p.fenrir.flat_item_size),
             Opt::FenrirZoomLevel => format!("{}x", p.fenrir.zoom_level),
+            Opt::FenrirHurtStrength => format!("{}%", p.fenrir.hurt_strength),
+            Opt::FenrirHurtLength => format!("{}%", p.fenrir.hurt_length),
             Opt::FenrirZoomKey => zoom_key_label(p.fenrir.zoom_key),
             Opt::FenrirBlurStrength => format!("{}%", p.fenrir.blur_strength),
             Opt::FenrirBlurTurnSpeed => format!("{}°", p.fenrir.blur_turn_speed),
@@ -2151,6 +2198,8 @@ impl Opt {
             Opt::FenrirBlurTurnSpeed => (f.blur_turn_speed, BLUR_TURN_SPEEDS, 1),
             Opt::FenrirBlurSharpCentre => (f.blur_sharp_centre, BLUR_SHARP_CENTRES, 5),
             Opt::FenrirZoomLevel => (f.zoom_level, ZOOM_LEVELS, 1),
+            Opt::FenrirHurtStrength => (f.hurt_strength, HURT_STRENGTHS, 10),
+            Opt::FenrirHurtLength => (f.hurt_length, HURT_LENGTHS, 10),
             _ => return None,
         })
     }
@@ -2214,6 +2263,8 @@ impl Opt {
             Opt::FenrirBlurTurnSpeed => f.blur_turn_speed = v,
             Opt::FenrirBlurSharpCentre => f.blur_sharp_centre = v,
             Opt::FenrirZoomLevel => f.zoom_level = v,
+            Opt::FenrirHurtStrength => f.hurt_strength = v,
+            Opt::FenrirHurtLength => f.hurt_length = v,
             _ => {}
         }
     }
@@ -2334,6 +2385,8 @@ impl Opt {
             Opt::FenrirShieldFixes => p.fenrir.shield_fixes = !p.fenrir.shield_fixes,
             Opt::FenrirShieldDelay => p.fenrir.shield_delay = !p.fenrir.shield_delay,
             Opt::FenrirLegacyTilt => p.fenrir.legacy_tilt = !p.fenrir.legacy_tilt,
+            Opt::FenrirHurtcam => p.fenrir.hurtcam = !p.fenrir.hurtcam,
+            Opt::FenrirHurtSmooth => p.fenrir.hurt_smooth = !p.fenrir.hurt_smooth,
             Opt::FenrirHitboxes => p.fenrir.hitboxes = !p.fenrir.hitboxes,
             Opt::FenrirHitboxColour => {
                 p.fenrir.hitbox_colour = p.fenrir.hitbox_colour.step_solid(back)
@@ -2381,7 +2434,9 @@ impl Opt {
             | Opt::FenrirBlurStrength
             | Opt::FenrirBlurTurnSpeed
             | Opt::FenrirBlurSharpCentre
-            | Opt::FenrirZoomLevel => self.step_number(p, back),
+            | Opt::FenrirZoomLevel
+            | Opt::FenrirHurtStrength
+            | Opt::FenrirHurtLength => self.step_number(p, back),
             Opt::FenrirZoom => p.fenrir.zoom = !p.fenrir.zoom,
             // Set by pressing a key in the mod menu (`fenrir_menu.rs`), not by stepping.
             Opt::FenrirZoomKey => {}

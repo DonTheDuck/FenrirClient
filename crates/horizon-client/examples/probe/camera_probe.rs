@@ -283,6 +283,7 @@ fn bob(c: &Value, out: &mut impl Write) -> Result<()> {
                 hurt_duration: l["duration"].as_i64().unwrap() as i32,
                 hurt_dir: fl(&l["dir"]),
                 death_time: (!l["death"].is_null()).then(|| fl(&l["death"])),
+                smooth: false,
             }
         }),
         player: c["player"].as_array().map(|p| (fl(&p[0]), fl(&p[1]))),

@@ -31,7 +31,7 @@ const FENRIR: &[Tile] = &[
     Tile::Opt(Opt::FenrirPopCounter),
     Tile::Opt(Opt::FenrirDebuffReminder),
     Tile::Opt(Opt::FenrirShieldFixes),
-    Tile::Opt(Opt::FenrirLegacyTilt),
+    Tile::Opt(Opt::FenrirHurtcam),
     Tile::Opt(Opt::FenrirHitboxes),
     Tile::Opt(Opt::FenrirHideStuckArrows),
     Tile::Opt(Opt::FenrirPingEqualizer),

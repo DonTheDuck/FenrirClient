@@ -218,10 +218,27 @@ impl Game<'_> {
             return glam::Mat4::IDENTITY;
         };
         let hurt = &p.health.hurt;
+        let fenrir = &self.settings.extras.pvp.fenrir;
+        // Fenrir's hurt camera: the tilt timed from the hit by the frame clock (smooth at any
+        // FPS), stretched to its Length; vanilla's counts down game ticks.
+        let (hurt_time, hurt_duration) = match self.fenrir.hurt_started {
+            Some(start) if fenrir.hurtcam => {
+                let length = f32::from(fenrir.hurt_length) / 100.0;
+                let fraction = 1.0
+                    - start.elapsed().as_secs_f32() * 20.0
+                        / (hurt.hurt_duration.max(1) as f32 * length);
+                (if fraction > 0.0 { fraction * 1000.0 } else { -1.0 }, 1000)
+            }
+            _ => (
+                p.health.hurt_animation_time as f32 - partial,
+                hurt.hurt_duration,
+            ),
+        };
         let state = BobState {
             living: Some(HurtBob {
-                hurt_time: p.health.hurt_animation_time as f32 - partial,
-                hurt_duration: hurt.hurt_duration,
+                hurt_time,
+                hurt_duration,
+                smooth: fenrir.hurtcam && fenrir.hurt_smooth,
                 // Fenrir's old damage tilt: before 1.19.4 the camera always tilted around
                 // yaw 0, whichever way the hit came from.
                 hurt_dir: if self.settings.extras.pvp.fenrir.legacy_tilt {
@@ -236,7 +253,10 @@ impl Game<'_> {
                 self.avatar.interpolated_bob(partial),
             )),
         };
-        let tilt = self.settings.file.double("damageTiltStrength");
+        let mut tilt = self.settings.file.double("damageTiltStrength");
+        if fenrir.hurtcam {
+            tilt *= f64::from(fenrir.hurt_strength) / 100.0;
+        }
         glam::Mat4::from_cols_array(&bob_matrix(&state, tilt, self.settings.view_bobbing).m)
             * self.native_shake_matrix(partial)
     }

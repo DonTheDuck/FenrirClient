@@ -71,6 +71,9 @@ pub(in crate::game) struct FenrirState {
     pub(in crate::game) crystal_stats: CrystalStats,
     /// Totem pops and debuff timers (`interface/fenrir_pvp.rs`).
     pub(in crate::game) pvp: super::fenrir_pvp::PvpTrack,
+    /// The hurt camera's start (the frame a hit's tilt began), and the hurt timer seen last frame.
+    pub(in crate::game) hurt_started: Option<std::time::Instant>,
+    pub(in crate::game) hurt_seen: i32,
 }
 
 /// The crystal optimizer's record this session (`/fenrir crystals`): why hits were or weren't

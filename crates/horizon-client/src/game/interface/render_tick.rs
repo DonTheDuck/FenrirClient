@@ -599,6 +599,14 @@ impl Game<'_> {
     pub(super) fn tick_frame_visuals(&mut self, running: bool) {
         self.hold_fullbright();
         self.fenrir_zoom_tick();
+        // Fenrir's hurt camera: a hit (the hurt timer going up) starts its clock.
+        if let Some(p) = self.player.as_ref() {
+            let t = p.health.hurt_animation_time;
+            if t > self.fenrir.hurt_seen {
+                self.fenrir.hurt_started = Some(std::time::Instant::now());
+            }
+            self.fenrir.hurt_seen = t;
+        }
         if running || !self.clock.still() {
             self.fog.tick_flicker();
         }
