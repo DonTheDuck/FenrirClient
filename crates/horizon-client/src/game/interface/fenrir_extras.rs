@@ -98,6 +98,10 @@ impl Game<'_> {
                     say(self, line);
                 }
             }
+            (Some("presence"), _) => {
+                let text = self.fenrir.presence.summary();
+                say(self, text);
+            }
             (Some("lag"), _) => {
                 let t = &self.fenrir.lag;
                 if !self.settings.extras.pvp.fenrir.lag_tracker {
@@ -117,7 +121,7 @@ impl Game<'_> {
             }
             _ => say(
                 self,
-                "Fenrir: /fenrir name <name> shows your name as another on your screen; /fenrir name off; /fenrir lag shows the latest FPS drops; /fenrir crystals shows what the crystal optimizer did".into(),
+                "Fenrir: /fenrir name <name> shows your name as another on your screen; /fenrir name off; /fenrir lag shows the latest FPS drops; /fenrir crystals shows what the crystal optimizer did; /fenrir presence shows the wolf service's status".into(),
             ),
         }
         true

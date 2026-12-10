@@ -8,6 +8,7 @@
 use crate::game::Game;
 use std::collections::HashMap;
 use std::sync::mpsc::{Receiver, Sender, channel};
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 /// Where the service answers; `FENRIR_PRESENCE_URL` changes it (a test service).
@@ -37,6 +38,17 @@ pub(in crate::game) struct Presence {
     last_lookup: Option<Instant>,
     /// The account the thread signed in as (`auth::generation`).
     generation: u64,
+    /// What the thread did last, for `/fenrir presence`.
+    status: Arc<Mutex<String>>,
+}
+
+/// Sets the status `/fenrir presence` shows, and logs it when it changes.
+fn report(status: &Mutex<String>, now: String) {
+    let mut s = status.lock().unwrap_or_else(|e| e.into_inner());
+    if *s != now {
+        log::info!("Fenrir presence: {now}");
+        *s = now;
+    }
 }
 
 impl Presence {
@@ -56,13 +68,17 @@ impl Presence {
             ..Self::default()
         };
         let Some(session) = horizon_client::auth::current() else {
+            report(&self.status, "not signed in to a Microsoft account".into());
             return false;
         };
         let (asks, inbox) = channel::<Ask>();
         let (outbox, answers) = channel();
         let spawned = std::thread::Builder::new()
             .name("fenrir-presence".into())
-            .spawn(move || run(&session, &inbox, &outbox));
+            .spawn({
+                let status = Arc::clone(&self.status);
+                move || run(&session, &inbox, &outbox, &status)
+            });
         if spawned.is_err() {
             return false;
         }
@@ -90,7 +106,9 @@ fn run(
     session: &horizon_client::auth::AuthSession,
     inbox: &Receiver<Ask>,
     outbox: &Sender<Vec<(u128, bool)>>,
+    status: &Mutex<String>,
 ) {
+    report(status, format!("connecting to {}", service()));
     let agent = agent();
     let base = service();
     let mut token: Option<(String, u64)> = None;
@@ -107,7 +125,16 @@ fn run(
             .duration_since(std::time::UNIX_EPOCH)
             .map_or(0, |d| d.as_secs());
         if token.as_ref().is_none_or(|(_, expires)| *expires < unix + 60) {
-            token = sign_in(&agent, &base, session);
+            token = match sign_in(&agent, &base, session) {
+                Ok(t) => {
+                    report(status, "signed in".into());
+                    Some(t)
+                }
+                Err(e) => {
+                    report(status, format!("sign-in failed: {e} (trying again in 5 minutes)"));
+                    None
+                }
+            };
         }
         let Some((bearer, _)) = &token else {
             failed_until = Some(Instant::now() + Duration::from_secs(300));
@@ -124,8 +151,10 @@ fn run(
                     .set("Authorization", &auth)
                     .set("Content-Type", "application/json")
                     .send_string(&serde_json::json!({ "marked": marked }).to_string());
-                if let Err(ureq::Error::Status(401, _)) = sent {
-                    token = None;
+                match sent {
+                    Ok(_) => report(status, format!("checked in (Show me as Fenrir: {})", if marked { "on" } else { "off" })),
+                    Err(ureq::Error::Status(401, _)) => token = None,
+                    Err(e) => report(status, format!("check-in failed: {e}")),
                 }
             }
             Ask::Lookup(ids) => {
@@ -135,6 +164,7 @@ fn run(
                     .set("Authorization", &auth)
                     .set("Content-Type", "application/json")
                     .send_string(&serde_json::json!({ "uuids": asked }).to_string())
+                    .map_err(|e| report(status, format!("lookup failed: {e}")))
                     .ok()
                     .and_then(|r| r.into_string().ok())
                     .and_then(|t| serde_json::from_str::<serde_json::Value>(&t).ok());
@@ -164,35 +194,58 @@ fn sign_in(
     agent: &ureq::Agent,
     base: &str,
     session: &horizon_client::auth::AuthSession,
-) -> Option<(String, u64)> {
+) -> Result<(String, u64), String> {
     let uuid = uuid_hex(session.uuid);
-    let start: serde_json::Value = agent
-        .post(&format!("{base}/v1/session/start"))
-        .set("Content-Type", "application/json")
-                    .send_string(&serde_json::json!({ "uuid": uuid }).to_string())
-        .ok()?
-        .into_string()
-        .ok()
-        .and_then(|t| serde_json::from_str(&t).ok())?;
-    let server_id = start.get("server_id")?.as_str()?.to_owned();
-    horizon_client::auth::join_server(session, &server_id).ok()?;
-    let verified: serde_json::Value = agent
-        .post(&format!("{base}/v1/session/verify"))
-        .set("Content-Type", "application/json")
-                    .send_string(&serde_json::json!({
-            "uuid": uuid,
-            "name": session.name,
-            "server_id": server_id,
-        })
-        .to_string())
-        .ok()?
-        .into_string()
-        .ok()
-        .and_then(|t| serde_json::from_str(&t).ok())?;
-    Some((
-        verified.get("token")?.as_str()?.to_owned(),
-        verified.get("expires")?.as_u64()?,
-    ))
+    let json = |r: Result<ureq::Response, ureq::Error>, step: &str| -> Result<serde_json::Value, String> {
+        let body = r.map_err(|e| format!("{step}: {e}"))?.into_string().map_err(|e| format!("{step}: {e}"))?;
+        serde_json::from_str(&body).map_err(|_| format!("{step}: not JSON: {}", body.chars().take(120).collect::<String>()))
+    };
+    let start = json(
+        agent
+            .post(&format!("{base}/v1/session/start"))
+            .set("Content-Type", "application/json")
+            .send_string(&serde_json::json!({ "uuid": uuid }).to_string()),
+        "start",
+    )?;
+    let server_id = start
+        .get("server_id")
+        .and_then(|v| v.as_str())
+        .ok_or_else(|| format!("start: no server_id in {start}"))?
+        .to_owned();
+    horizon_client::auth::join_server(session, &server_id).map_err(|e| format!("Mojang join: {e:?}"))?;
+    let verified = json(
+        agent
+            .post(&format!("{base}/v1/session/verify"))
+            .set("Content-Type", "application/json")
+            .send_string(
+                &serde_json::json!({
+                    "uuid": uuid,
+                    "name": session.name,
+                    "server_id": server_id,
+                })
+                .to_string(),
+            ),
+        "verify",
+    )?;
+    let token = verified.get("token").and_then(|v| v.as_str());
+    let expires = verified.get("expires").and_then(|v| v.as_u64());
+    match (token, expires) {
+        (Some(t), Some(e)) => Ok((t.to_owned(), e)),
+        _ => Err(format!("verify: unexpected answer {verified}")),
+    }
+}
+
+impl Presence {
+    /// `/fenrir presence`: what the thread did last, and what it learned.
+    pub(in crate::game) fn summary(&self) -> String {
+        let status = self.status.lock().map_or_else(|e| e.into_inner().clone(), |s| s.clone());
+        let fenrir = self.known.values().filter(|(f, _)| *f).count();
+        format!(
+            "Fenrir presence: {}. Players looked up: {}, playing Fenrir: {fenrir}.",
+            if status.is_empty() { "not started (join a server)" } else { &status },
+            self.known.len()
+        )
+    }
 }
 
 impl Game<'_> {
