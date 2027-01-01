@@ -54,7 +54,7 @@ jobs:
       launcher_new: ${{ steps.v.outputs.launcher_new }}
       ready: ${{ steps.key.outputs.ready }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
           sparse-checkout: |
@@ -100,7 +100,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
       - id: rust
@@ -114,7 +114,7 @@ jobs:
         run: |
           mkdir -p wasm-std
           cargo run --locked -p cargo-horizon-mod -- wasm-std wasm-std/horizon-wasm-std.wasm
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: wasm-std
           path: wasm-std/horizon-wasm-std.wasm
@@ -133,7 +133,7 @@ jobs:
       HORIZON_VERSION: ${{ needs.check.outputs.version }}
       BIN: target/release
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
       - id: rust
@@ -149,7 +149,7 @@ jobs:
         run: >-
           cargo build --release --locked -p horizon-game --bin horizon-client -p horizon-client-lib --bin horizon-ctl
           -p horizon-prepare --bin horizon-prepare -p horizon-server --bin horizon-server
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: wasm-std
           path: wasm-std
@@ -174,7 +174,7 @@ jobs:
           python tools/ci/fetch_dxc.py dist/horizon-windows-x64
           cp fenrir/README.md dist/horizon-windows-x64/FENRIR.md
           cd dist && 7z a -tzip horizon-windows-x64.zip horizon-windows-x64 > /dev/null && ls -l horizon-windows-x64.zip
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: game
           path: dist/horizon-windows-x64.zip
@@ -194,7 +194,7 @@ jobs:
       RUSTFLAGS: -C target-feature=+crt-static
       HORIZON_LAUNCHER_TAG: launcher@${{ needs.check.outputs.launcher_version }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
       - uses: dtolnay/rust-toolchain@stable
@@ -216,7 +216,7 @@ jobs:
           (cd target/release && 7z a -tzip ../../../out/horizon-launcher-windows-x64.zip horizon-launcher.exe > /dev/null)
           cp target/release/horizon-launcher.exe ../out/fenrir-launcher-setup-x64.exe
           ls -l ../out
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: launcher
           path: out/
@@ -234,16 +234,16 @@ jobs:
       LAUNCHER_NEW: ${{ needs.check.outputs.launcher_new }}
     steps:
       # Only the signing script: nothing this job runs comes from what was built.
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
           sparse-checkout: tools/ci/sign_release.sh
           sparse-checkout-cone-mode: false
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: game
           path: game
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         if: env.LAUNCHER_NEW == 'true'
         with:
           name: launcher
@@ -258,7 +258,7 @@ jobs:
           if [[ "$LAUNCHER_NEW" == true ]]; then
             bash tools/ci/sign_release.sh "$LAUNCHER_TAG" launcher/horizon-launcher-windows-x64.zip launcher/fenrir-launcher-setup-x64.exe
           fi
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: signatures
           path: |
@@ -282,7 +282,7 @@ jobs:
       LAUNCHER_TAG: launcher@${{ needs.check.outputs.launcher_version }}
       LAUNCHER_NEW: ${{ needs.check.outputs.launcher_new }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
       - id: rust
@@ -290,16 +290,16 @@ jobs:
       - uses: dtolnay/rust-toolchain@master
         with:
           toolchain: ${{ steps.rust.outputs.version }}
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: game
           path: game
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         if: env.LAUNCHER_NEW == 'true'
         with:
           name: launcher
           path: launcher
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: signatures
           path: .

@@ -28,7 +28,7 @@ jobs:
       run:
         working-directory: services/presence
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
       - name: Everything set up
@@ -48,7 +48,7 @@ jobs:
             exit 1
           fi
           sed -i "s/database_id = \"FENRIR_D1_ID\"/database_id = \"$D1\"/" wrangler.toml
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
       - run: npm install --no-audit --no-fund

@@ -18,7 +18,7 @@ jobs:
         working-directory: launcher
         shell: bash
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
       - uses: dtolnay/rust-toolchain@stable
@@ -37,7 +37,7 @@ jobs:
           cp target/release/horizon-launcher.exe "$out/Fenrir Launcher.exe"
           cp ../LICENSE ../NOTICE.md ../THIRD_PARTY_NOTICES.md "$out/"
           echo "Fenrir Launcher build from $GITHUB_SHA" > "$out/BUILD.txt"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: FenrirLauncher-windows-x64
           path: launcher/FenrirLauncher-windows-x64
